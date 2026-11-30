@@ -19,6 +19,10 @@ format, the statuses and the amendment rules. This skill is the procedure that a
   combine independent decisions in an umbrella ADR.
 - **Never rewrite an accepted decision in place.** Supersede it: set the old record to `superseded`,
   point `superseded-by` at the new one, and give the new one `supersedes`.
+- **A heading ending in `(legacy)` or `(backfilled)` is the one exception.** Such a record was written
+  after its decision was already in the code, so a statement in it that misdescribes the code is a
+  transcription error and is corrected in place, with no dated clarification. Its decision statement and
+  status stay as they are.
 - **Never reuse a number.** A withdrawn draft still consumes its number.
 - **A new record carries no heading suffix and does not call itself backfilled.** Only records up to
   ADR-0052 carry `(legacy)` or `(backfilled)` after the number in their heading, and ADR-0045 does not;
