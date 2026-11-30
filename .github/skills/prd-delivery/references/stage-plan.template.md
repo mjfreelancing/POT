@@ -45,7 +45,7 @@
 - [ ] C.3 Client: production build (`npm run build`) and the full unit suite
 - [ ] C.4 Client E2E: the prodlike matrix (client-affecting PRDs only)
 - [ ] C.5 Coverage of every new or changed line and branch
-- [ ] C.6 Manual test plan, or record `Not required` and name the automated coverage
+- [ ] C.6 Manual test plan, or record `Not required` and confirm every suite its table names is written and passing
 - [ ] C.7 PRD bookkeeping: requirement table, verification evidence, `Complete`, index row, delete this file
 - [ ] C.8 Flip the PRD's ADRs to `accepted`, amend the documents it made wrong, and regenerate the ADR index
 

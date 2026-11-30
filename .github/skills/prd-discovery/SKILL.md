@@ -38,7 +38,7 @@ project, adjust these four things and nothing else:
 - **Number questions continuously across rounds** (1, 2, 3, …). A ROUND 2 follow-up continues the sequence so any item can be referenced later ("answer 27").
 - **`unknown` is a valid answer.** Record it under Open Questions in the discovery document and carry on. When an answer is `unknown` because the human does not understand the question, explain it plainly and offer a rephrasing instead of recording a meaningless unknown.
 - **Do not invent requirements.** Anything the human has not answered belongs in Open Questions, not in the requirements list.
-- **`Not required` is a decision, not an omission.** A PRD may mark its Manual Test Plan `Not required` only when the automated suites cover every behaviour it would check, and it must name them. Otherwise the plan is written.
+- **`Not required` is a decision, not an omission, and it carries a build list.** A PRD may mark its Manual Test Plan `Not required` only when the automated suites cover every behaviour it would check. The section then names those suites, and for each one says whether this delivery **adds** it or **modifies** it, with its path. A suite named as covering a behaviour but never written leaves that behaviour unverified, so the list is the close-out checklist. Otherwise the plan is written.
 - **The discovery document is scratch.** Delete it once the PRD exists and has been approved.
 - **Offer a commit message at the end of every stage.** The index row and the PRD are the durable artefacts; whether a commit includes the scratch discovery document is the human's call.
 
@@ -122,8 +122,9 @@ When the rounds are done, **ask the human whether to produce the PRD now or wait
    referenceable IDs (`A1`, `B2`, …) and expected results, a cleanup section, and a results table. It
    must be executable by a person against the built product and must not duplicate the automated
    suites. If the automated suites cover every behaviour the plan would check, write
-   `**Not required** — <the suites and tests that cover it>` instead and omit the setup, scenarios,
-   cleanup and results table.
+   `**Not required** — <why no manual check adds value>` instead, omit the setup, scenarios, cleanup and
+   results table, and replace them with a table naming every suite the decision relies on: the behaviour
+   it covers, its path, and whether this delivery **adds** it or **modifies** it.
 7. Delete the discovery document when the PRD is approved.
 8. Report what was produced and offer a commit message.
 

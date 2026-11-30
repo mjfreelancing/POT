@@ -114,7 +114,10 @@ and each with what is needed to close it. Delete the section when there are none
 <Executed by a person against the built product at the end of delivery. Complements the automated
 suites; do not restate what they already assert. If the automated suites cover every behaviour this
 plan would check, replace the setup, scenarios, cleanup and results table with a single line —
-`**Not required** — <the suites and tests that cover it>` — and say why no manual check adds value.>
+`**Not required** — <why no manual check adds value>` — followed by a table of the suites that
+decision relies on. One row per suite: the behaviour it covers, its path, and whether this delivery
+adds it or modifies it. That table is the completion gate, so a suite listed here but never written
+leaves its behaviour unverified.>
 
 ### Setup
 
