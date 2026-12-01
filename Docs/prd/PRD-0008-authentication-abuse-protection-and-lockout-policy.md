@@ -14,7 +14,7 @@ Define a cohesive, post-session-architecture plan for authentication abuse contr
 - Stage: Proposed
 - Code changes: Not started
 - Decisions finalized: None yet
-- Last updated: 2026-11-06 (per-replica rate-limit risk added)
+- Last updated: 2026-11-30
 
 ## Important Note (Not Agreed)
 
@@ -26,13 +26,16 @@ Everything in this document is a draft for PRD refinement. None of the recommend
 2. Existing rate limiting is valuable but does not fully address account-focused brute-force or credential-stuffing patterns.
 3. Implementing lockout logic before Feature 002 session architecture may create rework as token/session persistence changes.
 4. Product and security policy decisions (for example user messaging and unlock behavior) are not yet finalized.
-5. **Known risk (recorded 2026-11-06): rate limits are per replica.** The HTTP rate limiter keeps its
-   counters in each API process's memory. The API container app allows 1 to 10 replicas (ADR-0032,
-   "Known scale-out risks"), so a caller whose requests are spread across N replicas gets up to N times
-   the configured limit. This matters most for the one-time code endpoints (sign-up and password reset
-   verification). There, the HTTP rate limit and the code's 15-minute expiry are currently the only
-   brakes on guessing, because the three-attempt limit is not persisted between requests. Accepted for
-   now while the API normally runs one replica.
+5. **Known risk: rate limits are per replica.** The HTTP
+   rate limiter keeps its counters in each API process's memory. The API container app allows 1 to 10
+   replicas (ADR-0032, "Known scale-out risks"), so a caller whose requests are spread across N replicas
+   gets up to N times the configured limit. This matters most for the one-time code endpoints (sign-up
+   and password reset verification). There, the three-attempt limit per code is enforced and persisted,
+   and three failed codes for a username within five minutes are refused as too many attempts, but two
+   gaps remain: the failure count filters on a code's creation time rather than the failure, so failures
+   made more than five minutes after a code was issued go uncounted; and requesting a new code is not
+   throttled by the application, so each new code brings a fresh three attempts. Accepted for now while
+   the API normally runs one replica.
 
 ## Relationship to Features 001 and 002
 
