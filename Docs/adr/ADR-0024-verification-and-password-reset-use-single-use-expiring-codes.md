@@ -50,7 +50,8 @@ A reset request must be answered identically whether or not the account exists.
 ### Consequences
 
 - Good, because codes expire and are invalidated by a later request, so a leaked earlier code is not a
-  permanent key. Wrong attempts are meant to be counted too, but are not yet (More Information).
+  permanent key, and because wrong attempts are counted, a code stops working after three wrong attempts
+  and a username stops accepting codes after three failed ones (More Information).
 - Bad, because a code is not unconditionally consumed: a matched code whose username became taken
   returns a refusal with the row still active and no attempt counted, so it can be retried until it
   expires.
@@ -103,13 +104,16 @@ A reset request must be answered identically whether or not the account exists.
 - The codes as built: verification and reset codes are rows keyed by username, reason and reference
   code, carrying an expiry, an attempt count and a status, with indexes matching the queries that find
   expired codes, count failures and invalidate the previous active code for a username. A code is six
-  digits and expires fifteen minutes after issue. It is meant to fail after three wrong attempts, after
-  which a new request is needed, and once three requests for a username have failed within five minutes,
-  further wrong codes are meant to be refused as too many attempts.
-- The attempt limit is the intended behaviour but is not enforced across requests: `VerifySignupService`
-  and `VerifyPasswordResetService` call `SaveAsync` only on success, so the incremented `AttemptCount`
-  and the `Failed` status are never persisted, and the per-username too-many-attempts refusal never
-  trips. Until that is fixed, expiry and the HTTP rate limit are the only brakes on guessing a code.
+  digits and expires fifteen minutes after issue. It fails after three wrong attempts, after which a new
+  request is needed, and once three codes for a username have failed within five minutes, further wrong
+  codes are refused as too many attempts. Both verify services call `SaveAsync` on every outcome,
+  including a refusal, because the invalid, expired and too-many-attempts outputs are successful results
+  carrying a status rather than failures, so `AttemptCount` and the `Failed` status are persisted.
+- The limits are weaker than that suggests in three ways: the account-level count filters on a code's
+  issue time rather than the failure while a code lives fifteen minutes, so failures made more than five
+  minutes after issue are not counted; requesting a new code is not throttled by the application, so
+  every request brings a fresh three attempts; and the HTTP rate limiter keeps its counters in each API
+  process, so replicas multiply its allowance (ADR-0032).
 - How passwords, including the temporary one, are stored is
   [ADR-0023](ADR-0023-passwords-are-hashed-with-the-framework-hasher.md).
 - Which sessions are ended by a password change is
