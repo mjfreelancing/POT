@@ -12,10 +12,10 @@ supersedes: [ADR-0043]
 
 **Summary:** In the context of a browser suite that runs its tests in parallel against one API and one
 database, facing a refresh token that is rotated on every use and test identities whose credentials and
-profile some journeys change, we decided that every test authenticates with its own fresh login and that
-a journey which changes its own account runs as a seeded identity nothing else logs in as, to achieve
-isolation that does not depend on run order, worker reuse or browser project, accepting a password
-verification per test and a dedicated seeded row for each such journey.
+profile some journeys change, we decided that every test authenticates with its own fresh login and never
+with state another test saved, and that a journey which changes its own account runs as a seeded identity
+nothing else logs in as, to achieve isolation that does not depend on run order, worker reuse or browser
+project, accepting a password verification per login and a dedicated seeded row for each such journey.
 
 ## Context and Problem Statement
 
@@ -49,7 +49,8 @@ step.
 - A failure must be reproducible. A reused session fails only when a worker or project happens to be
   reused, which is the hardest kind of failure to diagnose.
 - The API's password verification is CPU-bound and is the largest server-side cost under parallel load, so
-  the number of logins per test has to stay at one.
+  a test logs in only as many times as its scenario needs, which is once for a journey that drives one
+  session.
 
 ## Considered Options
 
@@ -73,6 +74,13 @@ that, because every login is a modification of `LastLoggedInUtc`.
 The two halves of the decision are one rule: a test owns its authentication state, both the session it
 holds and the account it signs in as. A test that logs in fresh but shares its account can still be broken
 by another test; a test with its own account but a shared session is broken by the first page load.
+
+How many times a test logs in follows the sessions it drives, not a fixed one. A test that drives one
+session logs in once. A test whose subject is two concurrent sessions of one identity - a reset that must
+end the other device, a second device that stays signed in - signs in once per context, because one login
+cannot produce two sessions: a storage state carries a refresh cookie that the first page load spends, so a
+context cloned from it holds a copy of one session rather than a second one. What the change may not do is
+log in per operation, or hand any state to another test or another worker.
 
 ### Consequences
 
