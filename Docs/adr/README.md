@@ -95,6 +95,12 @@ Status never tracks implementation progress; the PRD's status does that.
 Once accepted, an ADR may only change for a typo, a link, the `status` and `superseded-by` fields, or a
 dated clarification that does not change the decision.
 
+A record whose heading carries `(legacy)` or `(backfilled)` is the exception. It was written after its
+decision was already in the code, so its `accepted` status records that the behaviour exists, not that
+the decision was taken on its `date`. A statement in such a record that misdescribes the code is a
+transcription error: correct it in place, leaving the decision statement and the status rules alone. A
+record with no suffix was written as its decision was made, and the rules below stand unchanged for it.
+
 ## Amending and superseding
 
 - **A narrower change that leaves the decision standing** is a dated clarification line in the record,
@@ -102,7 +108,9 @@ dated clarification that does not change the decision.
   two: a record that needs more than a clarification is superseded.
 - **Supersede** when the decision statement is no longer true: set the old record to `superseded`,
   point `superseded-by` at the new one, and give the new one `supersedes`.
-- Never rewrite an accepted decision in place. The record of what was decided is the point.
+- Never rewrite an accepted decision in place. The record of what was decided is the point. Correcting a
+  `(legacy)` or `(backfilled)` record's account of code that already existed is not a rewrite of a
+  decision, because the decision predates the record.
 
 ## Index
 
