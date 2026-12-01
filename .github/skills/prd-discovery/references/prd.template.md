@@ -10,6 +10,10 @@
 does not cover and where those parts live instead. This paragraph is the contract the delivery plan is
 checked against.>
 
+<!-- Sections appear in the order written here: a reader follows the document once, top to bottom. Move
+one and something else reads as missing or misplaced, so reorder only with a reason recorded in the
+document itself. -->
+
 ## Problem Statement
 
 <What is wrong today, who it affects, and why it matters. State the current behaviour with evidence:
@@ -38,8 +42,10 @@ what the product does now, and what it forces people to do instead. Do not descr
 ## Functional Requirements
 
 <Group by behaviour area. Number within each group using a stable prefix — `A1`, `A2`, `B1` — so any
-requirement can be referenced in review and in discussion. State behaviour, not implementation: no
-endpoint paths, class names or component names unless the contract genuinely requires them.>
+requirement can be referenced in review and in discussion. Groups take consecutive letters from `A` and
+skip none, and the Manual Test Plan continues that sequence from the next unused letter, so an ID never
+means two things in one document. State behaviour, not implementation: no endpoint paths, class names
+or component names unless the contract genuinely requires them.>
 
 ### A. <behaviour area>
 
@@ -112,12 +118,26 @@ and each with what is needed to close it. Delete the section when there are none
 ## Manual Test Plan
 
 <Executed by a person against the built product at the end of delivery. Complements the automated
-suites; do not restate what they already assert. If the automated suites cover every behaviour this
-plan would check, replace the setup, scenarios, cleanup and results table with a single line —
-`**Not required** — <why no manual check adds value>` — followed by a table of the suites that
-decision relies on. One row per suite: the behaviour it covers, its path, and whether this delivery
-adds it or modifies it. That table is the completion gate, so a suite listed here but never written
-leaves its behaviour unverified.>
+suites; do not restate what they already assert.
+
+Open the section with the suites this delivery adds or changes: one row per suite, naming the behaviour
+it covers, its path, and whether this delivery adds it or modifies it. That table is the completion gate
+in both forms of the plan, so a suite listed here but never written leaves its behaviour unverified.
+
+Then either write the plan or, when the automated suites cover every behaviour a manual pass would
+check, replace the setup, scenario groups, cleanup and results table with a single line —
+`**Not required** — <why no manual check adds value>`. The suite table stays either way.
+
+A written plan always runs setup, then the scenario groups, then cleanup, then results. Results closes
+the plan, so nothing follows it. Scenario groups continue the requirement letters from the next unused
+letter — requirements ending at `F` start the plan at `G` — so an ID never means two things in one
+document.>
+
+### Suites this delivery adds or changes
+
+| Behaviour covered | Suite    | Change          |
+| ----------------- | -------- | --------------- |
+| <behaviour>       | `<path>` | <add or modify> |
 
 ### Setup
 
@@ -125,16 +145,16 @@ leaves its behaviour unverified.>
 2. <Data to create before testing, named so scenarios can refer to it.>
 3. <Anything to record before starting, so it can be restored afterwards.>
 
-### A. <scenario group>
+### C. <scenario group>
 
-- **A1 — <scenario>.** <Steps.>
+- **C1 — <scenario>.** <Steps.>
   Expected: <the observable result.>
-- **A2 — <scenario>.** <Steps.>
+- **C2 — <scenario>.** <Steps.>
   Expected: <the observable result.>
 
-### B. <scenario group>
+### D. <scenario group>
 
-- **B1 — <scenario>.** <Steps.>
+- **D1 — <scenario>.** <Steps.>
   Expected: <the observable result.>
 
 ### Cleanup
@@ -145,8 +165,8 @@ leaves its behaviour unverified.>
 
 | ID    | Scenario         | Result | Notes |
 | ----- | ---------------- | ------ | ----- |
-| A1–A2 | <scenario group> |        |       |
-| B1    | <scenario group> |        |       |
+| C1–C2 | <scenario group> |        |       |
+| D1    | <scenario group> |        |       |
 
 ## Amendments
 
@@ -156,7 +176,12 @@ None.
 ## Verification Evidence
 
 <Filled in by the delivery skill at close-out, from the stage plan. This is the part of the plan that
-cannot be reconstructed once it is deleted.>
+cannot be reconstructed once it is deleted. The table and the bullet below show the shape close-out
+fills in; while the document is Planning they are removed and the one line under this heading is what a
+reader sees, because an empty table or a lone hyphen reads as a section that broke rather than one that
+is pending.>
+
+Pending — delivery fills this in at close-out, from the stage plan.
 
 ### Deliberately broken, one at a time
 
@@ -170,6 +195,8 @@ answered, and the verdict.>
 ### What the evidence cannot show
 
 <The limits: a tool that cannot instrument the code, a suite that was not run, a result that holds only
-on an idle machine. Say it here so the numbers above are not read as covering more than they do.>
+on an idle machine. Say it here so the numbers above are not read as covering more than they do. A limit
+already known before delivery belongs here now — that nothing automated can reach it is often the reason
+a manual check exists.>
 
 - <limit>

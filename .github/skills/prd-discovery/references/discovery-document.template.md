@@ -53,3 +53,12 @@ Answer:
 
 <Every `unknown` answer and anything else that could not be settled, each with enough context to make
 sense on its own. Items here are carried into the PRD rather than silently dropped.>
+
+## PRD Review
+
+<Appended by the review pass, before the PRD is handed to the human. Dated, then a one-line verdict —
+`Approve` or `Revise before approval` — then numbered findings, each with its severity
+(`Approval blocker` or `Clarification`) and the requirement, coverage row or section it refers to.
+Findings are numbered continuously and never renumbered. Each finding produces a further
+`## ROUND N — Clarifications from the PRD review` appended below; a clean review leaves this section
+and nothing else.>
