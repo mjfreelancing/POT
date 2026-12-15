@@ -2,6 +2,8 @@ import { buildEnvScopedKey } from '@/concerns/storage';
 
 const storageKey = buildEnvScopedKey('session-notice');
 
+const SESSION_ENDED_NOTICE = 'Your session ended. Sign in again to continue.';
+
 /**
  * Records a message to show once on the login page for the session that just ended.
  *
@@ -24,4 +26,4 @@ function takeSessionNotice(): string | undefined {
   return message ?? undefined;
 }
 
-export { setSessionNotice, takeSessionNotice };
+export { SESSION_ENDED_NOTICE, setSessionNotice, takeSessionNotice };

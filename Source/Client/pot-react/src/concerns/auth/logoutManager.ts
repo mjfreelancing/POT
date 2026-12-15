@@ -6,14 +6,14 @@ import type { LogoutManager } from '@/features/auth/types';
  * other parts of the app can trigger logout without direct dependency on AuthContext.
  */
 const logoutManager: LogoutManager = (() => {
-  let logoutCallback: (() => void) | undefined;
+  let logoutCallback: ((reason?: string) => void) | undefined;
 
   return {
-    setLogoutCallback: (callback: () => void) => {
+    setLogoutCallback: (callback: (reason?: string) => void) => {
       logoutCallback = callback;
     },
-    logout: () => {
-      logoutCallback?.();
+    logout: reason => {
+      logoutCallback?.(reason);
     },
   };
 })();

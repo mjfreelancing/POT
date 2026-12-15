@@ -74,4 +74,14 @@ describe('createAuthTokenProvider', () => {
     expect(provider.getAccessToken()).toBeUndefined();
     expect(logoutManager.logout).toHaveBeenCalledTimes(1);
   });
+
+  test('clearTokens forwards the involuntary reason to the logout manager', async () => {
+    const provider = await createProvider();
+
+    provider.setAccessToken('existing-token');
+
+    provider.clearTokens('session-ended');
+
+    expect(logoutManager.logout).toHaveBeenCalledWith('session-ended');
+  });
 });

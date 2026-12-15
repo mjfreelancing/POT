@@ -35,7 +35,7 @@ type LoginResponse =
 type TokenProvider = {
   getAccessToken: () => string | undefined;
   refreshTokens: () => Promise<string>;
-  clearTokens: () => void;
+  clearTokens: (reason?: string) => void;
   setAccessToken: (token: string | undefined) => void;
 };
 

@@ -12,6 +12,7 @@ import { useMe } from '@/api/hooks';
 import { useLogout } from '@/api/hooks/useAuth';
 import { logger, logoutManager } from '@/concerns';
 import type { User } from '@/data/user';
+import { SESSION_ENDED_NOTICE, setSessionNotice } from '@/features/auth/sessionNotice';
 import type { DisplayError } from '@/lib';
 import { useUserStore } from '@/stores';
 
@@ -31,7 +32,7 @@ type AuthContextType = {
   isAuthenticated: boolean;
   isInitialized: boolean;
   login: (accessToken: string) => void;
-  logout: () => void;
+  logout: (reason?: string) => void;
   error?: DisplayError;
 };
 
@@ -76,7 +77,7 @@ function AuthProviderContent({ children }: { children: ReactNode }) {
   );
 
   // Logout: remove tokens and clear permissions
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (reason?: string) => {
     // log out from the server first since we need the auth token
     try {
       await logoutMutation.mutateAsync({});
@@ -87,6 +88,10 @@ function AuthProviderContent({ children }: { children: ReactNode }) {
     }
 
     logger.info('Auth', 'User logged out');
+
+    if (reason) {
+      setSessionNotice(SESSION_ENDED_NOTICE);
+    }
 
     clearSession();
   }, [clearSession, logoutMutation]);
@@ -114,7 +119,7 @@ function AuthProviderContent({ children }: { children: ReactNode }) {
       refreshTimerRef.current = createAccessTokenRefreshTimer({
         currentAccessToken: accessToken,
         onRefreshSuccess: login,
-        onRefreshError: () => logout(),
+        onRefreshError: () => logout('session-ended'),
       });
 
       refreshTimerRef.current.start();

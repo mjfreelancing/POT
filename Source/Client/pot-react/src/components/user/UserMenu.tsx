@@ -44,7 +44,7 @@ function UserMenu() {
             Settings
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={logoutManager.logout}>
+          <DropdownMenuItem onClick={() => logoutManager.logout()}>
             <LogOut className="mr-2 size-4" />
             Log Out
           </DropdownMenuItem>

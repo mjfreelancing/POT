@@ -105,7 +105,7 @@ function createAuthErrorHandler(tokenProvider: TokenProvider) {
           clearQueue(normalizedError);
 
           // Logout the user since refresh token is invalid/expired
-          tokenProvider.clearTokens();
+          tokenProvider.clearTokens('session-ended');
 
           return Promise.reject(normalizedError);
         } finally {

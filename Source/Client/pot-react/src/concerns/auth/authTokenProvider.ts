@@ -30,9 +30,9 @@ const createAuthTokenProvider = (): TokenProvider => {
     return result.value.accessToken;
   };
 
-  const clearTokens = () => {
+  const clearTokens = (reason?: string) => {
     currentAccessToken = undefined;
-    logoutManager.logout();
+    logoutManager.logout(reason);
   };
 
   const setAccessToken = (token: string | undefined) => {

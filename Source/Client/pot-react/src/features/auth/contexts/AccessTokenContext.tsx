@@ -11,7 +11,9 @@ import {
 
 import { refreshAccessToken } from '@/api/services/authService';
 import { logger, tokenProvider } from '@/concerns';
+import { SESSION_ENDED_NOTICE, setSessionNotice } from '@/features/auth/sessionNotice';
 import type { DisplayError } from '@/lib';
+import { useUserStore } from '@/stores';
 
 // Base layer of auth system - handles only token storage and basic auth state.
 // This separation allows other parts of the app to access tokens without creating
@@ -85,6 +87,13 @@ function AccessTokenProvider({ children }: { children: ReactNode }) {
           setAccessToken(result.value.accessToken);
         } else {
           logger.info('AccessTokenContext', 'No valid refresh token found');
+
+          const storedUser = useUserStore.getState().userInfo;
+
+          if (storedUser) {
+            setSessionNotice(SESSION_ENDED_NOTICE);
+            useUserStore.getState().clearUserInfo();
+          }
         }
       } catch (error) {
         logger.warn('AccessTokenContext', 'Failed to refresh token', error);
