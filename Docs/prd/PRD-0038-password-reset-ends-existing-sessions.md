@@ -1,8 +1,8 @@
 # Password reset ends existing sessions PRD
 
-**Status:** Planning
+**Status:** Planned
 **Priority:** High
-**Last Updated:** 2026-12-01
+**Last Updated:** 2026-12-15
 **Feature ID:** 0038
 **Discovery:** complete
 **Scope:** Completing a password reset must end every session the account already holds, the same way
