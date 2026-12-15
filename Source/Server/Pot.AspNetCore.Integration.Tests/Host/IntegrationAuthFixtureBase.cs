@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Pot.App.Concerns.Auth;
+using Pot.AspNetCore.Integration.Tests.Host.Extensions;
 using Pot.AspNetCore.Integration.Tests.Scenarios;
 using Pot.Data;
 using Pot.Data.Entities;
@@ -178,6 +179,40 @@ public abstract class IntegrationAuthFixtureBase : IntegrationFixtureBase, IScen
     }
 
     /// <summary>
+    /// Requests and completes a password reset for a seeded user, through the product's own routes.
+    /// </summary>
+    /// <param name="username">The seeded user's username.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    protected async Task CompletePasswordResetAsync(string username, CancellationToken cancellationToken)
+    {
+        using (var client = CreateClient())
+        {
+            using var response = await client.PostAsJsonAsync("/api/auth/password-reset/send", new { Username = username }, cancellationToken);
+
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        var (referenceCode, verificationCode) = await ReadResetCodesAsync(username, cancellationToken);
+        var temporaryPassword = Emails.GetPasswordResetPassword($"{username}@example.com");
+
+        using (var client = CreateClient())
+        {
+            var request = new
+            {
+                Username = username,
+                ReferenceCode = referenceCode,
+                VerificationCode = verificationCode
+            };
+
+            using var response = await client.PostAsJsonAsync("/api/auth/password-reset/verify", request, cancellationToken);
+
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        temporaryPassword.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    /// <summary>
     /// Seeds an enabled user into an existing site, so a fixture can place a caller and a target in the same site.
     /// </summary>
     /// <param name="siteRowId">The site to place the user in.</param>
@@ -296,6 +331,24 @@ public abstract class IntegrationAuthFixtureBase : IntegrationFixtureBase, IScen
     async Task<HttpClient> IScenarioHost.CreatePlatformApproverClientAsync(CancellationToken cancellationToken)
     {
         return await CreatePlatformApproverClientAsync(cancellationToken);
+    }
+
+    private async Task<(string ReferenceCode, string VerificationCode)> ReadResetCodesAsync(string username,
+        CancellationToken cancellationToken)
+    {
+        using var scope = CreateScope();
+
+        var dbContext = scope.ServiceProvider.GetRequiredService<PotDbContext>();
+
+        var otp = await dbContext.Set<OneTimePasswordEntity>()
+            .AsNoTracking()
+            .Where(entity => entity.Username == username && entity.Reason == OtpReason.PasswordReset)
+            .OrderByDescending(entity => entity.CreatedUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        otp.ShouldNotBeNull();
+
+        return (otp.RefCode, otp.OtpCode);
     }
 
     private async Task<SeededUser> SeedUserAsync(string purpose, string displayName, bool assignAdminRole)

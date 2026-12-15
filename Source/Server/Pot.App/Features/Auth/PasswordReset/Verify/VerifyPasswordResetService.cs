@@ -2,6 +2,7 @@ using AllOverIt.Assertion;
 using AllOverIt.Logging.Extensions;
 using AllOverIt.Patterns.Result;
 using Microsoft.Extensions.Logging;
+using Pot.App.Concerns.Auth;
 using Pot.App.Concerns.Time;
 using Pot.App.Features.Auth.PasswordReset.Verify.Models;
 using Pot.App.Features.Otp;
@@ -44,15 +45,18 @@ internal sealed class VerifyPasswordResetService : VerificationServiceBase, IVer
 
     private readonly IPersistableOtpRepository _otpRepository;
     private readonly IPersistableUserRepository _userRepository;
+    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriter;
     private readonly ITimeProvider _timeProvider;
     private readonly ILogger _logger;
 
     public VerifyPasswordResetService(IPersistableOtpRepository otpRepository, IPersistableUserRepository userRepository,
-        IOtpService otpService, ITimeProvider timeProvider, ILogger<VerifyPasswordResetService> logger)
+        ISessionEndingPasswordWriter sessionEndingPasswordWriter, IOtpService otpService, ITimeProvider timeProvider,
+        ILogger<VerifyPasswordResetService> logger)
         : base(OtpReason.PasswordReset, otpService, otpRepository, logger)
     {
         _otpRepository = otpRepository.WhenNotNull();
         _userRepository = userRepository.WhenNotNull();
+        _sessionEndingPasswordWriter = sessionEndingPasswordWriter.WhenNotNull();
         _timeProvider = timeProvider.WhenNotNull();
         _logger = logger.WhenNotNull();
     }
@@ -89,6 +93,8 @@ internal sealed class VerifyPasswordResetService : VerificationServiceBase, IVer
 
         if (output.IsSuccess)
         {
+            await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
+
             await _otpRepository.SaveAsync(cancellationToken);
         }
 

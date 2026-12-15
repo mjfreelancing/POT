@@ -76,6 +76,19 @@ public class SessionBoundAccessTokenFixture : IntegrationAuthFixtureBase
     }
 
     [Fact]
+    public async Task Should_Reject_An_Access_Token_Issued_Before_A_Password_Reset()
+    {
+        var user = await CreateEnabledUserAsync("session", "Session User");
+        var loginResult = await LoginAsync(user);
+
+        await CompletePasswordResetAsync(user.Username, TestContext.Current.CancellationToken);
+
+        var currentUserStatus = await GetCurrentUserAsync(loginResult.AccessToken!);
+
+        currentUserStatus.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Should_Reject_A_Token_That_Names_Another_Users_Session()
     {
         var owner = await CreateEnabledUserAsync("session", "Session User");

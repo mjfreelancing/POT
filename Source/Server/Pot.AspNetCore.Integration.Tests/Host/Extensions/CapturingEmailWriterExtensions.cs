@@ -63,4 +63,32 @@ public static class CapturingEmailWriterExtensions
 
         return ((EmailOtpInfo)signUp.Content).TempPassword;
     }
+
+    /// <summary>
+    /// Reads the temporary password from the message a password reset sent to an address.
+    /// </summary>
+    /// <param name="emails">The captured messages.</param>
+    /// <param name="recipient">The address the reset message was sent to.</param>
+    /// <returns>The temporary password the reset message carries.</returns>
+    /// <remarks>
+    /// A reset generates a password, stores only its hash, and sends the password itself. Without this helper a
+    /// test could complete a reset but never know the credential that became stored.
+    /// </remarks>
+    public static string GetPasswordResetPassword(this CapturingEmailWriter emails, string recipient)
+    {
+        _ = emails.WhenNotNull();
+        ArgumentException.ThrowIfNullOrWhiteSpace(recipient);
+
+        var changePassword = emails.Latest(EmailType.ChangePassword, recipient);
+
+        if (changePassword is null)
+        {
+            var captured = string.Join(", ", emails.Snapshot().Select(message => $"{message.Type} to {message.Content.Email}"));
+
+            throw new InvalidOperationException(
+                $"No password-reset message was captured for '{recipient}'. Captured: {(captured.Length == 0 ? "nothing" : captured)}.");
+        }
+
+        return ((EmailChangePasswordInfo)changePassword.Content).TempPassword;
+    }
 }

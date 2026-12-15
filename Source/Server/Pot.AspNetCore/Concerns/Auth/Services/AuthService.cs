@@ -48,8 +48,8 @@ namespace Pot.AspNetCore.Concerns.Auth.Services;
 //   Resolve the user for the caller's site (a missing or foreign row fails the result).
 //   1) Validate current password.
 //   2) Persist new password hash.
-//   3) Revoke all sessions for this user.
-//   4) Increment TokenVersion (global access-token invalidation).
+//   3) End every session and invalidate existing access tokens through the session-ending
+//      password writer.
 //
 // Security intent:
 // - No raw refresh token is persisted.
@@ -67,9 +67,10 @@ namespace Pot.AspNetCore.Concerns.Auth.Services;
 // - Per-session revocation (RevokedUtc on AuthSession) stops future refresh calls and, because every access
 //   token carries the session id it was issued for, also cancels that session's live access token.
 // - TokenVersion remains the coarse control for events that must affect every device at once.
-// - TokenVersion is therefore incremented only on global-revoke paths:
-//     * ChangePasswordAsync  — credentials compromised, all devices must re-authenticate.
-//     * Any future logout-all operation.
+// - TokenVersion is therefore incremented by the session-ending password writer, which also
+//   revokes every session for the user. Wired paths today:
+//     * ChangePasswordAsync       — credentials compromised, all devices must re-authenticate.
+//     * Password reset completion — the reset the user performed to kill a suspected compromise.
 //   It is deliberately NOT incremented on single-device logout; that path revokes only the
 //   AuthSession row so other devices keep their access tokens and can refresh normally.
 //
@@ -113,16 +114,19 @@ internal sealed class AuthService : IAuthService
 
     private readonly IJwtService _jwtService;
     private readonly IAuthSessionService _authSessionService;
+    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriter;
     private readonly IUserPasswordHasher _passwordHasher;
     private readonly IPersistableUserRepository _userRepository;
     private readonly ITimeProvider _timeProvider;
     private readonly ILogger _logger;
 
-    public AuthService(IJwtService jwtService, IAuthSessionService authSessionService, IUserPasswordHasher passwordHasher,
+    public AuthService(IJwtService jwtService, IAuthSessionService authSessionService,
+        ISessionEndingPasswordWriter sessionEndingPasswordWriter, IUserPasswordHasher passwordHasher,
         IPersistableUserRepository userRepository, ITimeProvider timeProvider, ILogger<AuthService> logger)
     {
         _jwtService = jwtService.WhenNotNull();
         _authSessionService = authSessionService.WhenNotNull();
+        _sessionEndingPasswordWriter = sessionEndingPasswordWriter.WhenNotNull();
         _passwordHasher = passwordHasher.WhenNotNull();
         _userRepository = userRepository.WhenNotNull();
         _timeProvider = timeProvider.WhenNotNull();
@@ -305,13 +309,8 @@ internal sealed class AuthService : IAuthService
             // 2) Write new password hash.
             user.PasswordHash = _passwordHasher.GetHash(user, newPassword);
 
-            var nowUtc = _timeProvider.GetUtcDateTimeNow();
-
-            // 3) Revoke all sessions for this user.
-            _ = await _authSessionService.RevokeAllSessionsForUserAsync(user.Id, nowUtc, cancellationToken);
-
-            // 4) Invalidate all existing access tokens.
-            user.TokenVersion++;
+            // 3) End every session and invalidate all existing access tokens.
+            await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
 
             await _userRepository.SaveAsync(cancellationToken);
         }

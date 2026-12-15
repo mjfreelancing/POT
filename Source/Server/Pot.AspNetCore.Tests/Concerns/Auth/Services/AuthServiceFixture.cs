@@ -22,6 +22,7 @@ public class AuthServiceFixture : PotFixtureBase
 
     private readonly IJwtService _jwtServiceFake;
     private readonly IAuthSessionService _authSessionServiceFake;
+    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake;
     private readonly IUserPasswordHasher _passwordHasherFake;
     private readonly IPersistableUserRepository _userRepositoryFake;
     private readonly ITimeProvider _timeProviderFake;
@@ -30,6 +31,7 @@ public class AuthServiceFixture : PotFixtureBase
     {
         _jwtServiceFake = Substitute.For<IJwtService>();
         _authSessionServiceFake = Substitute.For<IAuthSessionService>();
+        _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
         _passwordHasherFake = Substitute.For<IUserPasswordHasher>();
         _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
         _timeProviderFake = Substitute.For<ITimeProvider>();
@@ -518,9 +520,9 @@ public class AuthServiceFixture : PotFixtureBase
                 .DidNotReceive()
                 .IsValidPasswordHash(Arg.Any<UserEntity>(), Arg.Any<string>(), Arg.Any<string>());
 
-            await _authSessionServiceFake
+            await _sessionEndingPasswordWriterFake
                 .DidNotReceive()
-                .RevokeAllSessionsForUserAsync(Arg.Any<int>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+                .EndSessionsAndMoveVersionAsync(Arg.Any<UserEntity>(), Arg.Any<CancellationToken>());
 
             await AssertNoSaveAsync();
         }
@@ -534,7 +536,6 @@ public class AuthServiceFixture : PotFixtureBase
             var currentPassword = Create<string>();
             var newPassword = Create<string>();
             var newPasswordHash = Create<string>();
-            var tokenVersionBeforeChange = user.TokenVersion;
 
             _userRepositoryFake
                 .GetForCurrentSiteAsync(user.RowId, Arg.Any<CancellationToken>())
@@ -556,11 +557,10 @@ public class AuthServiceFixture : PotFixtureBase
             result.Value.ShouldBeTrue();
 
             user.PasswordHash.ShouldBe(newPasswordHash);
-            user.TokenVersion.ShouldBe(tokenVersionBeforeChange + 1);
 
-            await _authSessionServiceFake
+            await _sessionEndingPasswordWriterFake
                 .Received(1)
-                .RevokeAllSessionsForUserAsync(user.Id, _nowUtc, Arg.Any<CancellationToken>());
+                .EndSessionsAndMoveVersionAsync(user, Arg.Any<CancellationToken>());
 
             await _userRepositoryFake
                 .Received(1)
@@ -572,8 +572,8 @@ public class AuthServiceFixture : PotFixtureBase
     {
         var logger = Substitute.For<ILogger<AuthService>>();
 
-        return new AuthService(_jwtServiceFake, _authSessionServiceFake, _passwordHasherFake, _userRepositoryFake,
-            _timeProviderFake, logger);
+        return new AuthService(_jwtServiceFake, _authSessionServiceFake, _sessionEndingPasswordWriterFake,
+            _passwordHasherFake, _userRepositoryFake, _timeProviderFake, logger);
     }
 
     private void SetCurrentTime()
