@@ -35,6 +35,7 @@ internal sealed class AuthSessionService : IAuthSessionService
             RefreshTokenHash = HashRefreshToken(refreshToken),
             CreatedUtc = nowUtc,
             ExpiresUtc = refreshTokenExpiryUtc,
+            TokenVersion = user.TokenVersion,
             LastSeenUtc = nowUtc,
             UserAgent = NormalizeValue(context.UserAgent, AuthSessionEntity.MaxUserAgentLength),
             IpAddress = NormalizeValue(context.IpAddress, AuthSessionEntity.MaxIpAddressLength)
@@ -63,6 +64,11 @@ internal sealed class AuthSessionService : IAuthSessionService
         }
 
         if (authSession.RevokedUtc is not null || authSession.ExpiresUtc <= nowUtc)
+        {
+            return null;
+        }
+
+        if (authSession.TokenVersion < authSession.User.TokenVersion)
         {
             return null;
         }

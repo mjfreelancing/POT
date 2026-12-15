@@ -25,6 +25,10 @@ public sealed class AuthSessionEntity : EntityBase
     public required DateTime CreatedUtc { get; set; }
     public required DateTime ExpiresUtc { get; set; }
     public DateTime? RevokedUtc { get; set; }
+
+    // The user's token version when the session was created; a refresh is refused once it falls behind.
+    public int TokenVersion { get; set; }
+
     public DateTime? LastSeenUtc { get; set; }
 
     [MaxLength(MaxUserAgentLength)]

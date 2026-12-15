@@ -21,6 +21,8 @@ public class RefreshFixture : IntegrationAuthFixtureBase
 
     private sealed record AuthResponse(HttpStatusCode StatusCode, string? AccessToken, string? RefreshToken);
 
+    private sealed record ProblemBody(string Type, string Title, int Status, string Detail);
+
     [Fact]
     public async Task Should_Rotate_RefreshToken_And_Update_LastSeenUtc_On_Same_Session_When_Posting_Refresh_Endpoint()
     {
@@ -126,6 +128,39 @@ public class RefreshFixture : IntegrationAuthFixtureBase
     }
 
     [Fact]
+    public async Task Should_Refuse_A_Refresh_For_An_Overtaken_Session_Version_With_The_Same_Body_As_Revocation()
+    {
+        var revokedUser = await CreateEnabledUserAsync("refresh-revoked", "Revoked User");
+        var revokedLogin = await LoginAsync(revokedUser, "POT Revoked Session Agent/1.0");
+        var revokedSession = (await GetAuthSessionsAsync(revokedUser.UserRowId)).Single();
+
+        await UpdateAuthSessionAsync(revokedSession.RowId, authSession => authSession.RevokedUtc = DateTime.UtcNow);
+
+        var revokedBody = await RefreshBodyAsync(revokedLogin.AccessToken!, revokedLogin.RefreshToken!);
+
+        var overtakenUser = await CreateEnabledUserAsync("refresh-overtaken", "Overtaken User");
+        var overtakenLogin = await LoginAsync(overtakenUser, "POT Overtaken Session Agent/1.0");
+        var overtakenSession = (await GetAuthSessionsAsync(overtakenUser.UserRowId)).Single();
+
+        await UpdateUserTokenVersionAsync(overtakenUser.UserRowId, overtakenSession.TokenVersion + 1);
+
+        var overtakenBody = await RefreshBodyAsync(overtakenLogin.AccessToken!, overtakenLogin.RefreshToken!);
+
+        overtakenBody.ShouldBe(revokedBody);
+    }
+
+    [Fact]
+    public async Task Should_Accept_A_Session_Recorded_At_The_Users_Current_Version()
+    {
+        var user = await CreateEnabledUserAsync("refresh", "Refresh User");
+        var loginResult = await LoginAsync(user, "POT Current Version Agent/1.0");
+
+        var refreshResult = await RefreshAsync(loginResult.AccessToken!, loginResult.RefreshToken!);
+
+        refreshResult.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Should_Keep_The_Session_Row_Id_When_The_Token_Is_Refreshed()
     {
         var user = await CreateEnabledUserAsync("refresh", "Refresh User");
@@ -198,5 +233,41 @@ public class RefreshFixture : IntegrationAuthFixtureBase
         update(authSession);
 
         await dbContext.SaveChangesAsync();
+    }
+
+    private async Task<ProblemBody> RefreshBodyAsync(string accessToken, string refreshToken)
+    {
+        using var client = CreateClient(new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = false
+        });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh");
+        request.Headers.Add("Authorization", $"Bearer {accessToken}");
+        request.Headers.Add("Cookie", $"{RefreshTokenCookieName}={refreshToken}");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        var body = await response.Content.ReadFromJsonAsync<ProblemBody>(TestContext.Current.CancellationToken);
+
+        body.ShouldNotBeNull();
+
+        return body;
+    }
+
+    private async Task UpdateUserTokenVersionAsync(Guid userRowId, int tokenVersion)
+    {
+        using var scope = CreateScope();
+
+        var dbContext = scope.ServiceProvider.GetRequiredService<PotDbContext>();
+        var user = await dbContext.Set<UserEntity>()
+            .AsTracking()
+            .SingleAsync(entity => entity.RowId == userRowId, TestContext.Current.CancellationToken);
+
+        user.TokenVersion = tokenVersion;
+
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }

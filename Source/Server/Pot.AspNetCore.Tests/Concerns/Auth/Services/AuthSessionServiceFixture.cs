@@ -161,6 +161,21 @@ public class AuthSessionServiceFixture : PotFixtureBase
             authSession.IpAddress.ShouldBe("203.0.113.10");
         }
 
+        [Fact]
+        public void Should_Record_The_Users_TokenVersion()
+        {
+            var logger = Substitute.For<ILogger<AuthSessionService>>();
+            var service = new AuthSessionService(_authSessionRepositoryFake, logger);
+
+            var user = CreateUserWithId(userId: 7);
+            user.TokenVersion = 4;
+
+            var authSession = service.CreateSession(user, Create<string>(), DateTime.UtcNow.AddDays(7), DateTime.UtcNow,
+                NoLoginRequestContext, Guid.NewGuid());
+
+            authSession.TokenVersion.ShouldBe(4);
+        }
+
         /*
         TODO(logging): Re-enable when the replacement logging test framework is available.
         [Fact]
@@ -279,6 +294,25 @@ public class AuthSessionServiceFixture : PotFixtureBase
             var result = await service.ResolveActiveSessionByRefreshTokenAsync(Create<string>(), nowUtc, CancellationToken.None);
 
             result.ShouldBe(activeSession);
+        }
+
+        [Fact]
+        public async Task Should_Return_Null_When_The_Sessions_Version_Is_Behind_The_Users()
+        {
+            var logger = Substitute.For<ILogger<AuthSessionService>>();
+            var service = new AuthSessionService(_authSessionRepositoryFake, logger);
+
+            var nowUtc = DateTime.UtcNow;
+            var overtakenSession = CreateActiveSession(expiresUtc: nowUtc.AddDays(7));
+            overtakenSession.User.TokenVersion = 2;
+
+            _authSessionRepositoryFake
+                .GetByRefreshTokenHashOrDefaultAsync(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                .Returns(overtakenSession);
+
+            var result = await service.ResolveActiveSessionByRefreshTokenAsync(Create<string>(), nowUtc, CancellationToken.None);
+
+            result.ShouldBeNull();
         }
 
         [Fact]
@@ -630,12 +664,17 @@ public class AuthSessionServiceFixture : PotFixtureBase
     private static AuthSessionEntity CreateActiveSession(DateTime? expiresUtc = null, Guid? rowId = null)
     {
         var nowUtc = DateTime.UtcNow;
+        var user = CreateUserWithId(userId: 1);
+        user.TokenVersion = 1;
 
         var session = new AuthSessionEntity
         {
+            UserId = user.Id,
+            User = user,
             RefreshTokenHash = Guid.NewGuid().ToString("N"),
             CreatedUtc = nowUtc,
             ExpiresUtc = expiresUtc ?? nowUtc.AddDays(7),
+            TokenVersion = user.TokenVersion,
             LastSeenUtc = nowUtc
         };
 
