@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using Pot.App.Concerns.Auth;
 using Pot.App.Concerns.Time;
 using Pot.App.Features.Auth.Signup.Complete;
 using Pot.App.Features.Auth.Signup.Complete.Models;
@@ -25,6 +26,7 @@ public class VerifySignupServiceFixture : PotFixtureBase
 
     private readonly IPersistableOtpRepository _otpRepositoryFake = Substitute.For<IPersistableOtpRepository>();
     private readonly IPersistableUserRepository _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
+    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
     private readonly IRoleRepository _roleRepositoryFake = Substitute.For<IRoleRepository>();
     private readonly IOtpService _otpServiceFake = Substitute.For<IOtpService>();
     private readonly ISendEmailChannelWriter _sendEmailChannelWriterFake = Substitute.For<ISendEmailChannelWriter>();
@@ -123,6 +125,23 @@ public class VerifySignupServiceFixture : PotFixtureBase
                         info.UserUsername == Username),
                     Arg.Any<CancellationToken>());
         }
+
+        [Fact]
+        public async Task Should_Pass_The_New_User_Through_The_Session_Ending_Password_Writer()
+        {
+            ArrangeAMatchingSignup();
+            ArrangeConfiguredAdministrators();
+
+            var result = await CreateService().VerifySignupAsync(CreateInput([]), CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+
+            await _sessionEndingPasswordWriterFake
+                .Received(1)
+                .EndSessionsAndMoveVersionAsync(
+                    Arg.Is<UserEntity>(user => user.Username == Username),
+                    Arg.Any<CancellationToken>());
+        }
     }
 
     /// <summary>
@@ -177,6 +196,7 @@ public class VerifySignupServiceFixture : PotFixtureBase
         return new VerifySignupService(
             _otpRepositoryFake,
             _userRepositoryFake,
+            _sessionEndingPasswordWriterFake,
             _roleRepositoryFake,
             _otpServiceFake,
             _sendEmailChannelWriterFake,

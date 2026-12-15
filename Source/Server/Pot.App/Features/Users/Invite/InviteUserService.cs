@@ -26,6 +26,7 @@ internal sealed class InviteUserService : IInviteUserService
     private const int InvitationPasswordLength = PasswordGenerator.DefaultLength;
 
     private readonly IPersistableUserRepository _userRepository;
+    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriter;
     private readonly ISiteRepository _siteRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IPreUpdateChecker _preUpdateChecker;
@@ -33,11 +34,12 @@ internal sealed class InviteUserService : IInviteUserService
     private readonly ISendEmailChannelWriter _sendEmailChannelWriter;
     private readonly ILogger _logger;
 
-    public InviteUserService(IPersistableUserRepository userRepository, ISiteRepository siteRepository, IRoleRepository roleRepository,
-        IPreUpdateChecker preUpdateChecker, IUserPasswordHasher passwordHasher, ISendEmailChannelWriter sendEmailChannelWriter,
-        ILogger<InviteUserService> logger)
+    public InviteUserService(IPersistableUserRepository userRepository, ISessionEndingPasswordWriter sessionEndingPasswordWriter,
+        ISiteRepository siteRepository, IRoleRepository roleRepository, IPreUpdateChecker preUpdateChecker,
+        IUserPasswordHasher passwordHasher, ISendEmailChannelWriter sendEmailChannelWriter, ILogger<InviteUserService> logger)
     {
         _userRepository = userRepository.WhenNotNull();
+        _sessionEndingPasswordWriter = sessionEndingPasswordWriter.WhenNotNull();
         _siteRepository = siteRepository.WhenNotNull();
         _roleRepository = roleRepository.WhenNotNull();
         _preUpdateChecker = preUpdateChecker.WhenNotNull();
@@ -93,6 +95,8 @@ internal sealed class InviteUserService : IInviteUserService
                 Roles = roles,
                 Site = currentSite
             };
+
+            await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
 
             await _userRepository.AddAndSaveAsync(user, cancellationToken);
 

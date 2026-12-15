@@ -3,6 +3,7 @@ using AllOverIt.Logging.Extensions;
 using AllOverIt.Patterns.Result;
 using EntityFramework.Exceptions.Common;
 using Microsoft.Extensions.Logging;
+using Pot.App.Concerns.Auth;
 using Pot.App.Concerns.Time;
 using Pot.App.Features.Auth.Signup.Complete.Models;
 using Pot.App.Features.Otp;
@@ -54,18 +55,20 @@ internal sealed class VerifySignupService : VerificationServiceBase, IVerifySign
 
     private readonly IPersistableOtpRepository _otpRepository;
     private readonly IPersistableUserRepository _userRepository;
+    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriter;
     private readonly IRoleRepository _roleRepository;
     private readonly ISendEmailChannelWriter _sendEmailChannelWriter;
     private readonly ITimeProvider _timeProvider;
     private readonly ILogger _logger;
 
     public VerifySignupService(IPersistableOtpRepository otpRepository, IPersistableUserRepository userRepository,
-        IRoleRepository roleRepository, IOtpService otpService, ISendEmailChannelWriter sendEmailChannelWriter,
-        ITimeProvider timeProvider, ILogger<VerifySignupService> logger)
+        ISessionEndingPasswordWriter sessionEndingPasswordWriter, IRoleRepository roleRepository, IOtpService otpService,
+        ISendEmailChannelWriter sendEmailChannelWriter, ITimeProvider timeProvider, ILogger<VerifySignupService> logger)
         : base(OtpReason.Signup, otpService, otpRepository, logger)
     {
         _otpRepository = otpRepository.WhenNotNull();
         _userRepository = userRepository.WhenNotNull();
+        _sessionEndingPasswordWriter = sessionEndingPasswordWriter.WhenNotNull();
         _roleRepository = roleRepository;
         _sendEmailChannelWriter = sendEmailChannelWriter.WhenNotNull();
         _timeProvider = timeProvider.WhenNotNull();
@@ -177,6 +180,8 @@ internal sealed class VerifySignupService : VerificationServiceBase, IVerifySign
         };
 
         _userRepository.Add(user);
+
+        await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
 
         mostRecentOtp.Status = OtpStatus.Used;
         mostRecentOtp.VerifiedUtc = _timeProvider.GetUtcDateTimeNow();

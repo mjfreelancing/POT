@@ -10,6 +10,7 @@ using Pot.Data.Repositories.Sites;
 using Pot.Data.Repositories.Users;
 using Pot.EmailSender;
 using Pot.RazorComponents.Models;
+using Pot.Shared.Enumerations;
 using Pot.TestUtils;
 using Shouldly;
 
@@ -18,6 +19,7 @@ namespace Pot.App.Tests.Features.Users.Invite;
 public class InviteUserServiceFixture : PotFixtureBase
 {
     private readonly IPersistableUserRepository _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
+    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
     private readonly ISiteRepository _siteRepositoryFake = Substitute.For<ISiteRepository>();
     private readonly IRoleRepository _roleRepositoryFake = Substitute.For<IRoleRepository>();
     private readonly IPreUpdateChecker _preUpdateCheckerFake = Substitute.For<IPreUpdateChecker>();
@@ -45,6 +47,26 @@ public class InviteUserServiceFixture : PotFixtureBase
                     info.SiteName == "Invite Site" &&
                     info.InvitedByLabel == "Casey Caller (caller)"),
                 Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task Should_Pass_The_New_User_Through_The_Session_Ending_Password_Writer()
+        {
+            ArrangeCallerAndSite();
+
+            var result = await CreateService().InviteUserAsync(CreateInput(), CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+
+            await _sessionEndingPasswordWriterFake
+                .Received(1)
+                .EndSessionsAndMoveVersionAsync(
+                    Arg.Is<UserEntity>(user => user.Username == "new-user" && user.Status == UserStatus.Pending),
+                    Arg.Any<CancellationToken>());
+
+            await _userRepositoryFake
+                .Received(1)
+                .AddAndSaveAsync(Arg.Any<UserEntity>(), Arg.Any<CancellationToken>());
         }
 
         [Fact]
@@ -102,6 +124,7 @@ public class InviteUserServiceFixture : PotFixtureBase
     {
         return new InviteUserService(
             _userRepositoryFake,
+            _sessionEndingPasswordWriterFake,
             _siteRepositoryFake,
             _roleRepositoryFake,
             _preUpdateCheckerFake,

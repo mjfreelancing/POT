@@ -17,12 +17,14 @@ public class ResendInviteServiceFixture : PotFixtureBase
     public class Constructor : ResendInviteServiceFixture
     {
         private readonly IPersistableUserRepository _userRepositoryFake;
+        private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake;
         private readonly IUserPasswordHasher _passwordHasherFake;
         private readonly ISendEmailChannelWriter _sendEmailChannelWriterFake;
 
         public Constructor()
         {
             _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
+            _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
             _passwordHasherFake = Substitute.For<IUserPasswordHasher>();
             _sendEmailChannelWriterFake = Substitute.For<ISendEmailChannelWriter>();
         }
@@ -34,7 +36,7 @@ public class ResendInviteServiceFixture : PotFixtureBase
             {
                 var logger = Substitute.For<ILogger<ResendInviteService>>();
 
-                _ = new ResendInviteService(null!, _passwordHasherFake, _sendEmailChannelWriterFake, logger);
+                _ = new ResendInviteService(null!, _sessionEndingPasswordWriterFake, _passwordHasherFake, _sendEmailChannelWriterFake, logger);
             });
 
             exception.ParamName.ShouldBe("userRepository");
@@ -47,7 +49,7 @@ public class ResendInviteServiceFixture : PotFixtureBase
             {
                 var logger = Substitute.For<ILogger<ResendInviteService>>();
 
-                _ = new ResendInviteService(_userRepositoryFake, null!, _sendEmailChannelWriterFake, logger);
+                _ = new ResendInviteService(_userRepositoryFake, _sessionEndingPasswordWriterFake, null!, _sendEmailChannelWriterFake, logger);
             });
 
             exception.ParamName.ShouldBe("passwordHasher");
@@ -60,10 +62,23 @@ public class ResendInviteServiceFixture : PotFixtureBase
             {
                 var logger = Substitute.For<ILogger<ResendInviteService>>();
 
-                _ = new ResendInviteService(_userRepositoryFake, _passwordHasherFake, null!, logger);
+                _ = new ResendInviteService(_userRepositoryFake, _sessionEndingPasswordWriterFake, _passwordHasherFake, null!, logger);
             });
 
             exception.ParamName.ShouldBe("sendEmailChannelWriter");
+        }
+
+        [Fact]
+        public void Should_Throw_When_SessionEndingPasswordWriter_Is_Null()
+        {
+            var exception = Should.Throw<ArgumentNullException>(() =>
+            {
+                var logger = Substitute.For<ILogger<ResendInviteService>>();
+
+                _ = new ResendInviteService(_userRepositoryFake, null!, _passwordHasherFake, _sendEmailChannelWriterFake, logger);
+            });
+
+            exception.ParamName.ShouldBe("sessionEndingPasswordWriter");
         }
 
         [Fact]
@@ -71,7 +86,7 @@ public class ResendInviteServiceFixture : PotFixtureBase
         {
             var exception = Should.Throw<ArgumentNullException>(() =>
             {
-                _ = new ResendInviteService(_userRepositoryFake, _passwordHasherFake, _sendEmailChannelWriterFake, null!);
+                _ = new ResendInviteService(_userRepositoryFake, _sessionEndingPasswordWriterFake, _passwordHasherFake, _sendEmailChannelWriterFake, null!);
             });
 
             exception.ParamName.ShouldBe("logger");
@@ -81,12 +96,14 @@ public class ResendInviteServiceFixture : PotFixtureBase
     public class ResendInviteAsync : ResendInviteServiceFixture
     {
         private readonly IPersistableUserRepository _userRepositoryFake;
+        private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake;
         private readonly IUserPasswordHasher _passwordHasherFake;
         private readonly ISendEmailChannelWriter _sendEmailChannelWriterFake;
 
         public ResendInviteAsync()
         {
             _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
+            _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
             _passwordHasherFake = Substitute.For<IUserPasswordHasher>();
             _sendEmailChannelWriterFake = Substitute.For<ISendEmailChannelWriter>();
         }
@@ -141,6 +158,20 @@ public class ResendInviteServiceFixture : PotFixtureBase
         }
 
         [Fact]
+        public async Task Should_Pass_The_Pending_User_Through_The_Session_Ending_Password_Writer()
+        {
+            var user = ArrangePendingUser();
+
+            var result = await CreateService().ResendInviteAsync(user.RowId, CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+
+            await _sessionEndingPasswordWriterFake
+                .Received(1)
+                .EndSessionsAndMoveVersionAsync(user, Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
         public async Task Should_Name_The_Site_And_The_Administrator_Re_Sending_The_Invitation()
         {
             var user = ArrangePendingUser();
@@ -184,7 +215,7 @@ public class ResendInviteServiceFixture : PotFixtureBase
         {
             var logger = Substitute.For<ILogger<ResendInviteService>>();
 
-            return new ResendInviteService(_userRepositoryFake, _passwordHasherFake, _sendEmailChannelWriterFake, logger);
+            return new ResendInviteService(_userRepositoryFake, _sessionEndingPasswordWriterFake, _passwordHasherFake, _sendEmailChannelWriterFake, logger);
         }
     }
 }

@@ -67,10 +67,11 @@ namespace Pot.AspNetCore.Concerns.Auth.Services;
 // - Per-session revocation (RevokedUtc on AuthSession) stops future refresh calls and, because every access
 //   token carries the session id it was issued for, also cancels that session's live access token.
 // - TokenVersion remains the coarse control for events that must affect every device at once.
-// - TokenVersion is therefore incremented by the session-ending password writer, which also
-//   revokes every session for the user. Wired paths today:
+// - TokenVersion is therefore incremented by the session-ending password writer, which every
+//   password write passes through and which also revokes every session for the user:
 //     * ChangePasswordAsync       — credentials compromised, all devices must re-authenticate.
 //     * Password reset completion — the reset the user performed to kill a suspected compromise.
+//     * Invitation, re-sent invitation and sign-up completion — a credential is created or replaced.
 //   It is deliberately NOT incremented on single-device logout; that path revokes only the
 //   AuthSession row so other devices keep their access tokens and can refresh normally.
 //

@@ -22,14 +22,16 @@ internal sealed class ResendInviteService : IResendInviteService
     private const int InvitationPasswordLength = PasswordGenerator.DefaultLength;
 
     private readonly IPersistableUserRepository _userRepository;
+    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriter;
     private readonly IUserPasswordHasher _passwordHasher;
     private readonly ISendEmailChannelWriter _sendEmailChannelWriter;
     private readonly ILogger _logger;
 
-    public ResendInviteService(IPersistableUserRepository userRepository, IUserPasswordHasher passwordHasher,
-        ISendEmailChannelWriter sendEmailChannelWriter, ILogger<ResendInviteService> logger)
+    public ResendInviteService(IPersistableUserRepository userRepository, ISessionEndingPasswordWriter sessionEndingPasswordWriter,
+        IUserPasswordHasher passwordHasher, ISendEmailChannelWriter sendEmailChannelWriter, ILogger<ResendInviteService> logger)
     {
         _userRepository = userRepository.WhenNotNull();
+        _sessionEndingPasswordWriter = sessionEndingPasswordWriter.WhenNotNull();
         _passwordHasher = passwordHasher.WhenNotNull();
         _sendEmailChannelWriter = sendEmailChannelWriter.WhenNotNull();
         _logger = logger.WhenNotNull();
@@ -72,6 +74,8 @@ internal sealed class ResendInviteService : IResendInviteService
             var tempPasswordHash = _passwordHasher.GetHash(user, tempPassword);
 
             user.PasswordHash = tempPasswordHash;
+
+            await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
 
             await SendInvitationEmail(user, tempPassword, cancellationToken);
 
