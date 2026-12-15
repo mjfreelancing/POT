@@ -76,7 +76,11 @@ accepted for as long as the account is disabled and work again if it is re-enabl
   replaces the password hash and touches neither the version nor the sessions, so sessions opened with
   the old password keep working after a reset.
 - Bad, because the version is incremented only on the path that also revokes every session, so today it
-  never rejects a token the session check would accept; it is held for a future sign-out-everywhere.
+  never rejects a token the session check would accept. It is not held for a future sign-out-everywhere:
+  it is to bound the session too, which records the version it was created under and is refused once
+  that record falls behind
+  ([ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md),
+  proposed).
 
 ### Confirmation
 
@@ -126,5 +130,9 @@ accepted for as long as the account is disabled and work again if it is re-enabl
 ## More Information
 
 - The session and token model this extends is [ADR-0022](ADR-0022-access-tokens-are-short-lived-and-backed-by-a-server-side-session.md).
+- The version is checked on two surfaces, not one: the token in the request, as decided here, and the
+  session that mints the next token, which records the version it was created under and is refused once
+  that record falls behind
+  ([ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md)).
 - Which sessions exist, and which one a request is acting in, is separate from the decision that a
   session can be ended.

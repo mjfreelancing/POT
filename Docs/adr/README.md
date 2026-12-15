@@ -183,6 +183,7 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | [ADR-0056](ADR-0056-the-server-builds-on-the-alloverit-library-family.md)                                                | The server builds on the AllOverIt library family, not the framework's primitives                | accepted |
 | [ADR-0057](ADR-0057-server-tests-run-on-xunit-v3-with-the-microsoft-testing-platform-turned-off.md)                      | Server tests run on xUnit v3 with the Microsoft Testing Platform turned off                      | accepted |
 | [ADR-0058](ADR-0058-hosted-integration-tests-derive-their-cases-and-isolation-checks-from-the-contract-and-the-model.md) | Hosted integration tests derive their cases and isolation checks from the contract and the model | accepted |
+| [ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md)                              | A session is bounded by the credential version it was created under                              | proposed |
 
 ### Frontend
 
@@ -209,9 +210,10 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 
 ## By status
 
-### Proposed (1)
+### Proposed (2)
 
 - [ADR-0054](ADR-0054-server-telemetry-is-instrumented-with-dotnet-apis-and-exported-through-opentelemetry.md) — Server telemetry is instrumented with .NET's built-in APIs and exported through OpenTelemetry
+- [ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md) — A session is bounded by the credential version it was created under
 
 ### Accepted (59)
 
@@ -294,5 +296,6 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | PRD-0031 | [ADR-0042](ADR-0042-every-end-to-end-test-is-classified-by-whether-it-may-run-beside-others.md), [ADR-0051](ADR-0051-tenants-are-provisioned-and-destroyed-by-the-products-own-routes-in-tests.md)                                                                                                                                                                                                                                                                |
 | PRD-0035 | [ADR-0054](ADR-0054-server-telemetry-is-instrumented-with-dotnet-apis-and-exported-through-opentelemetry.md)                                                                                                                                                                                                                                                                                                                                                      |
 | PRD-0037 | [ADR-0061](ADR-0061-money-is-stored-as-a-double-and-rounded-to-two-decimals-at-the-boundary.md)                                                                                                                                                                                                                                                                                                                                                                   |
+| PRD-0038 | [ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md)                                                                                                                                                                                                                                                                                                                                                                       |
 
 <!-- END GENERATED INDEX -->
