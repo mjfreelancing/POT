@@ -16,7 +16,8 @@ function SuccessMessage({ onComplete }: SuccessMessageProps) {
 
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground max-w-sm">
-            A temporary password has been sent to your email.
+            A temporary password has been sent to your email. Any other device
+            signed in to your account has been signed out.
           </p>
         </div>
 
