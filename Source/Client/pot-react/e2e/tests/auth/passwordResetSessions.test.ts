@@ -18,6 +18,10 @@ import { adminCredentials, viewerCredentials } from '../../helpers/secrets';
 // run, signed in on two devices, signed out deliberately on one (no message), reset from there (the confirmation
 // says other devices were signed out), and the other device lands on the sign-in screen with the generic message.
 
+// The journey provisions an identity, signs it in on two devices, completes a reset round-trip and then cleans
+// the identity up, so it runs longer than the 60s matrix budget that is tuned for single-session specs.
+test.setTimeout(120_000);
+
 test('resetting a password signs every other device out', async ({
   browser,
   playwright,
@@ -79,7 +83,7 @@ test('resetting a password signs every other device out', async ({
   const tempPassword = temporaryPassword(message);
 
   await resetDialog
-    .locator('[data-slot="input-otp"]:not([disabled])')
+    .locator('input[data-input-otp]:not([disabled])')
     .pressSequentially(verificationCode);
 
   await resetDialog.getByRole('button', { name: 'Verify Code' }).click();
