@@ -116,7 +116,7 @@ A reset request must be answered identically whether or not the account exists.
   process, so replicas multiply its allowance (ADR-0032).
 - How passwords, including the temporary one, are stored is
   [ADR-0023](ADR-0023-passwords-are-hashed-with-the-framework-hasher.md).
-- Which sessions are ended by a password change is
-  [ADR-0036](ADR-0036-access-tokens-are-rejected-once-their-session-or-user-version-changes.md). Completing a
-  reset ends none: it replaces the password hash only.
+- Which sessions are ended by a password write is
+  [ADR-0036](ADR-0036-access-tokens-are-rejected-once-their-session-or-user-version-changes.md). A password
+  change and a completed reset each end every session of the user and increment the version.
 - Email delivery is queued in process: [ADR-0027](ADR-0027-email-is-queued-in-process.md).

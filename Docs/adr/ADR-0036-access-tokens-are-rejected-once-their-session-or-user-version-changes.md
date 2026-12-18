@@ -72,15 +72,13 @@ accepted for as long as the account is disabled and work again if it is re-enabl
 - Bad, because a token is only as revocable as that read is reliable; a stale cache or a replicated
   read in the future would reintroduce the window this design removes.
 - Bad, because the failure is a plain `401` with no distinction between "never valid" and "revoked".
-- Bad, because only the signed-in password change revokes anything: completing a password reset
-  replaces the password hash and touches neither the version nor the sessions, so sessions opened with
-  the old password keep working after a reset.
-- Bad, because the version is incremented only on the path that also revokes every session, so today it
-  never rejects a token the session check would accept. It is not held for a future sign-out-everywhere:
-  it is to bound the session too, which records the version it was created under and is refused once
-  that record falls behind
+- Bad, because the version is moved by every password write — a change or a completed reset — even when
+  the write finds no session to end, so the version check rejects tokens issued under the replaced
+  password and the session check then repeats that work for the sessions that did exist. It is held for
+  exactly this: to bound a session too, which records the version it was created under and is refused
+  once that record falls behind
   ([ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md),
-  proposed).
+  accepted).
 
 ### Confirmation
 

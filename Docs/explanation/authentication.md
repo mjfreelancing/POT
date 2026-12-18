@@ -59,8 +59,8 @@ The client refreshes **before** the access token expires, on a timer, rather tha
 Each refresh rotates the refresh token: the session row's hash is replaced and its expiry extended.
 Because the stored value is a hash, a copy of the database cannot be used to mint sessions.
 
-If a refresh arrives after the session was revoked or has expired, it fails and the client sends the user
-to the sign-in page.
+If a refresh arrives after the session was revoked, has expired, or was issued under a password that has
+since been replaced, it fails and the client sends the user to the sign-in page.
 
 ## Signing out
 
@@ -70,9 +70,9 @@ trusting the token's lifetime. Other devices stay signed in - they have their ow
 
 ## Changing or resetting a password
 
-Both paths end the same way: the password is re-hashed and **every** session for the user is revoked.
-Changing a password also increments the user's token version, which invalidates access tokens already
-issued even for sessions that were not explicitly revoked.
+Both paths end the same way: the password is re-hashed, **every** session for the user is revoked, and
+the user's token version is incremented, which invalidates access tokens already issued even for
+sessions that were not explicitly revoked.
 
 A forgotten password is reset with the same one-time-code mechanism as sign-up: request a code, receive
 it by email, then submit the username, the reference code and the verification code. The email carries

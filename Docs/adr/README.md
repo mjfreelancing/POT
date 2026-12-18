@@ -183,7 +183,7 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 | [ADR-0056](ADR-0056-the-server-builds-on-the-alloverit-library-family.md)                                                | The server builds on the AllOverIt library family, not the framework's primitives                | accepted |
 | [ADR-0057](ADR-0057-server-tests-run-on-xunit-v3-with-the-microsoft-testing-platform-turned-off.md)                      | Server tests run on xUnit v3 with the Microsoft Testing Platform turned off                      | accepted |
 | [ADR-0058](ADR-0058-hosted-integration-tests-derive-their-cases-and-isolation-checks-from-the-contract-and-the-model.md) | Hosted integration tests derive their cases and isolation checks from the contract and the model | accepted |
-| [ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md)                              | A session is bounded by the credential version it was created under                              | proposed |
+| [ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md)                              | A session is bounded by the credential version it was created under                              | accepted |
 
 ### Frontend
 
@@ -210,12 +210,11 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 
 ## By status
 
-### Proposed (2)
+### Proposed (1)
 
 - [ADR-0054](ADR-0054-server-telemetry-is-instrumented-with-dotnet-apis-and-exported-through-opentelemetry.md) — Server telemetry is instrumented with .NET's built-in APIs and exported through OpenTelemetry
-- [ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md) — A session is bounded by the credential version it was created under
 
-### Accepted (59)
+### Accepted (60)
 
 - [ADR-0001](ADR-0001-optimistic-concurrency-is-checked-in-the-application.md) — Optimistic concurrency is checked in the application, not by the database
 - [ADR-0002](ADR-0002-endpoints-are-minimal-api-slices-with-their-own-models.md) — Endpoints are minimal API slices with their own request and response models
@@ -276,6 +275,7 @@ _Generated from the ADR front matter by `.github/scripts/docs-check/docs-check.p
 - [ADR-0060](ADR-0060-the-client-and-server-deploy-separately-and-api-version-skew-is-accepted-for-minutes.md) — The client and server deploy separately, and API version skew is accepted for minutes
 - [ADR-0061](ADR-0061-money-is-stored-as-a-double-and-rounded-to-two-decimals-at-the-boundary.md) — Money is stored as a double and rounded to two decimals at the boundary
 - [ADR-0062](ADR-0062-production-runs-on-managed-azure-services-in-australia-east.md) — Production runs on managed Azure services in Australia East
+- [ADR-0063](ADR-0063-a-session-is-bounded-by-the-credential-version-it-was-created-under.md) — A session is bounded by the credential version it was created under
 
 ### Superseded (2)
 

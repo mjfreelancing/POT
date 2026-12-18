@@ -46,7 +46,7 @@ browser loads the client from.
 | The browser reports a CORS error on `/api/auth/refresh`         | The client origin is missing from `CORS_ALLOWED_ORIGINS`, or it has a trailing slash or path                                      |
 | The cookie is visible in the browser but not sent               | `SameSite=Lax` with a cross-site call, or a `Domain` that does not cover the API host                                             |
 | Sign-out appears to do nothing, and the user is still signed in | The cookie was set with a `Domain` and cleared without one, so the browser kept it                                                |
-| A `401` that never recovers                                     | The session was revoked or expired; the client sends the user to sign in after a failed refresh                                   |
+| A `401` that never recovers                                     | The session was revoked, expired, or issued under a password that has since been replaced; the client sends the user to sign in after a failed refresh                                   |
 
 Two checks settle most of these quickly:
 

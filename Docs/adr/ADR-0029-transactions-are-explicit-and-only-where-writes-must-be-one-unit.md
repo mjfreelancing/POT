@@ -102,10 +102,12 @@ operation that saves more than once without needing all of them to succeed toget
 ## More Information
 
 - Where transactions are used today: the only operation that opens one around several saves is the data
-  import, whose account, expense and income importers each save once, inside one transaction. Signup and
-  password-reset verification save twice without a transaction, because the first save only expires
-  stale codes and need not roll back with the second. One operation departs from the rule: a role
-  assignment opens a transaction around its single save, and the record does not show why.
+  import, whose account, expense and income importers each save once, inside one transaction. Signup
+  verification saves twice without a transaction, because the first save only expires stale codes and
+  need not roll back with the second. Password-reset verification saves up to three times without a
+  transaction — the third, the enforcement point's own save, only when it found a session to end — and an
+  intermediate save is the one that commits the new password hash. One operation departs from the rule: a
+  role assignment opens a transaction around its single save, and the record does not show why.
 - The repository access model this sits on is
   [ADR-0011](ADR-0011-services-access-data-through-feature-repositories.md).
 - Optimistic concurrency decides what happens when two writers reach the same row, which is separate from

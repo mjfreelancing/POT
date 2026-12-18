@@ -67,11 +67,13 @@ One `AuthSession` row per sign-in (`Pot.Data/Entities/AuthSessionEntity.cs`).
 | `RefreshTokenHash`       | SHA-256 of the refresh token, hex encoded, unique index                   |
 | `CreatedUtc`             | When the session began                                                    |
 | `ExpiresUtc`             | When the refresh token stops being accepted                               |
-| `RevokedUtc`             | Set on sign-out or on a password change                                   |
+| `RevokedUtc`             | Set on sign-out or on a password write                                    |
+| `TokenVersion`           | The user's token version when the session began; a refresh is refused once the user's version moves past it |
 | `LastSeenUtc`            | Updated on each refresh                                                   |
 | `UserAgent`, `IpAddress` | Recorded for support, truncated to the column limits                      |
 
-A session is usable only while `RevokedUtc` is null and `ExpiresUtc` is in the future.
+A session is usable only while `RevokedUtc` is null, `ExpiresUtc` is in the future, and the user's token
+version has not moved past the session's recorded version.
 
 ## What revokes what
 
@@ -80,12 +82,15 @@ A session is usable only while `RevokedUtc` is null and `ExpiresUtc` is in the f
 | Sign out             | That session's `RevokedUtc` is set and the cookie is cleared. Other devices keep their sessions |
 | Refresh              | The hash is replaced and the expiry extended - the previous refresh token stops working         |
 | Change password      | Every session for the user is revoked, and `TokenVersion` is incremented                        |
+| Reset password       | The same as a password change: every session for the user is revoked, and `TokenVersion` is incremented |
 | Disable the account  | Sign-in is refused; the account is rejected when its token is validated on the next request     |
 | Access token expires | Nothing to revoke - the client refreshes                                                        |
 
 `TokenVersion` and sessions are separate controls. A session row answers "is this device still signed
-in"; the token version answers "is every token issued before this moment still valid". A password change
-needs both, because a token issued seconds earlier is still valid on its own.
+in"; the token version answers "is every token issued before this moment still valid". A password write
+needs both, because a token issued seconds earlier is still valid on its own — and a session also records
+the token version it was created under, so a refresh is refused once the user's version has moved past
+that record.
 
 ## Permissions
 

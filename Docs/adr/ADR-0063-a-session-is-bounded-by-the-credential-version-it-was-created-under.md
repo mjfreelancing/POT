@@ -1,7 +1,7 @@
 ---
 id: ADR-0063
 title: A session is bounded by the credential version it was created under
-status: proposed
+status: accepted
 date: 2026-11-30
 area: backend
 related-prds: [PRD-0038]

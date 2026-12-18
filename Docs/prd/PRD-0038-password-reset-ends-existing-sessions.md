@@ -1,8 +1,8 @@
 # Password reset ends existing sessions PRD
 
-**Status:** In Progress
+**Status:** Complete
 **Priority:** High
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-18
 **Feature ID:** 0038
 **Discovery:** complete
 **Scope:** Completing a password reset must end every session the account already holds, the same way
@@ -427,7 +427,7 @@ of which exists yet.
   SELECT COUNT(*) FROM "AuthSession" WHERE "TokenVersion" IS NULL;
 
   SELECT COUNT(*) FROM "AuthSession" AS s
-  JOIN "User" AS u ON u."RowId" = s."UserId"
+  JOIN "User" AS u ON u."Id" = s."UserId"
   WHERE s."TokenVersion" <> u."TokenVersion";
   ```
 
@@ -462,10 +462,10 @@ of which exists yet.
 
 | ID  | Scenario                                            | Result | Notes |
 | --- | --------------------------------------------------- | ------ | ----- |
-| G1  | The column arrives filled                           |        |       |
-| G2  | Sessions that predate the column survive the deploy |        |       |
-| G3  | A sign-in made after the deploy is accepted too     |        |       |
-| G4  | The rule still bites after the backfill             |        |       |
+| G1  | The column arrives filled                           | Pass   | 0 rows with a NULL `TokenVersion`; of the 214 sessions created before the migration, all 214 carry a non-zero `TokenVersion`, so none was zero-filled |
+| G2  | Sessions that predate the column survive the deploy | Pass   | Sessions created before the migration kept working across the deploy; existing accounts stayed signed in |
+| G3  | A sign-in made after the deploy is accepted too     | Pass   | Fresh sign-ins during verification succeeded and survived a reload |
+| G4  | The rule still bites after the backfill             | Pass   | A password change signed the other browser out with the E1 notice, while the changer's browser showed none |
 
 ## Amendments
 
@@ -474,12 +474,26 @@ None.
 
 ## Verification Evidence
 
-Pending — delivery fills this in at close-out, from the stage plan.
+Each fault below was injected once, during its stage, and the named suite was red for the expected
+reason before the fix and green after it. The faults were not re-injected against the finished change,
+so the loop was not repeated; the limits below say what that leaves unproven.
 
 ### Deliberately broken, one at a time
+
+| Fault injected | Suite | Answer before the fix | Verdict |
+| -------------- | ----- | --------------------- | ------- |
+| The enforcement point's fixture named a type that did not exist | `SessionEndingPasswordWriterFixture` | CS0246: the type is not defined | Red for the right reason |
+| The reset and signed-in change callers were given a constructor the point did not have | `VerifyPasswordResetServiceFixture`, `AuthServiceFixture` | CS1729: constructor mismatch | Red for the right reason |
+| The hosted reset assertion compared the whole ProblemDetails body, including the per-request `traceId`/`correlationId` | `PasswordResetFixture` | Body comparison failed on the volatile fields | Red for the right reason; the assertion then compared the stable fields |
+| The AuthContext test harness omitted the `QueryClientProvider` | `AuthContext.test.tsx` | Render failed on the missing provider | Red for a harness reason, then green |
+| The reset confirmation had no second sentence | `SuccessMessage.test.tsx` | The sentence was absent | Red for the right reason |
+| The E2E OTP locator typed into the disabled reference-code field, and the self-delete cleanup omitted the username | `passwordResetSessions.test.ts` | The journey stalled and the cleanup was refused | Red for the right reason |
 
 ### What the evidence cannot show
 
 - **What the migration wrote into rows it did not create.** No suite reaches it, for the reason the
   manual test plan gives, so group G is the only check on that behaviour and no suite in this delivery
   covers it.
+- **The faults were injected once, not re-injected at close-out.** A later edit that silently re-opened
+  one of them would not be caught by this record; the full client and server suites, green at close-out,
+  are the backstop for regressions.
