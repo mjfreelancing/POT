@@ -9,7 +9,12 @@ import { useLogin } from '@/api/hooks/useAuth';
 import { useCacheInvalidation } from '@/concerns';
 import { useAuthContext } from '@/features/auth/contexts';
 import LoginPage from '@/features/auth/LoginPage';
-import { setSessionNotice } from '@/features/auth/sessionNotice';
+import {
+  markSessionEndExpected,
+  readSessionNotice,
+  setSessionNotice,
+  takeSessionEndExpected,
+} from '@/features/auth/sessionNotice';
 import { FailResult, SuccessResult } from '@/lib';
 
 const navigateMock = vi.fn();
@@ -59,6 +64,7 @@ describe('LoginPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
 
     vi.mocked(useAuthContext).mockReturnValue({
       accessToken: undefined,
@@ -103,6 +109,56 @@ describe('LoginPage', () => {
     renderLoginPage();
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  test('clears the recorded notice when the person signs in', async () => {
+    setSessionNotice('Your session ended. Sign in again to continue.');
+
+    mutateAsyncMock.mockResolvedValue(
+      new SuccessResult({
+        status: 'Success' as const,
+        accessToken: 'access-token-123',
+      }),
+    );
+
+    renderLoginPage();
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Your session ended. Sign in again to continue.',
+    );
+
+    await userEvent.type(screen.getByLabelText('Username'), 'malcolm');
+    await userEvent.type(screen.getByLabelText('Password'), 'Secret123!');
+    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    await waitFor(() => {
+      expect(loginMock).toHaveBeenCalledWith('access-token-123');
+    });
+
+    expect(readSessionNotice()).toBeUndefined();
+  });
+
+  test('clears the expected-end mark when the person signs in', async () => {
+    markSessionEndExpected();
+
+    mutateAsyncMock.mockResolvedValue(
+      new SuccessResult({
+        status: 'Success' as const,
+        accessToken: 'access-token-123',
+      }),
+    );
+
+    renderLoginPage();
+
+    await userEvent.type(screen.getByLabelText('Username'), 'malcolm');
+    await userEvent.type(screen.getByLabelText('Password'), 'Secret123!');
+    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    await waitFor(() => {
+      expect(loginMock).toHaveBeenCalledWith('access-token-123');
+    });
+
+    expect(takeSessionEndExpected()).toBe(false);
   });
 
   test('submitting valid credentials triggers success flow and navigation', async () => {

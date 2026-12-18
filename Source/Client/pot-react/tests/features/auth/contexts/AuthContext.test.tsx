@@ -9,8 +9,9 @@ import useAuthContext, {
   AuthProvider,
 } from '@/features/auth/contexts/AuthContext';
 import {
+  markSessionEndExpected,
+  readSessionNotice,
   SESSION_ENDED_NOTICE,
-  takeSessionNotice,
 } from '@/features/auth/sessionNotice';
 import { useUserStore } from '@/stores';
 
@@ -109,7 +110,7 @@ describe('AuthContext', () => {
       expect(useUserStore.getState().userInfo).toBeNull();
     });
 
-    expect(takeSessionNotice()).toBe(SESSION_ENDED_NOTICE);
+    expect(readSessionNotice()).toBe(SESSION_ENDED_NOTICE);
   });
 
   test('records no notice when the person signs out deliberately', async () => {
@@ -125,6 +126,33 @@ describe('AuthContext', () => {
       expect(useUserStore.getState().userInfo).toBeNull();
     });
 
-    expect(takeSessionNotice()).toBeUndefined();
+    expect(readSessionNotice()).toBeUndefined();
+  });
+
+  test('records no notice when a proactive refresh fails for an expected end', async () => {
+    renderProvider();
+
+    expect(await screen.findByText('initialized')).toBeInTheDocument();
+
+    useUserStore.setState({ userInfo: signedInUser });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => {
+      expect(createAccessTokenRefreshTimer).toHaveBeenCalled();
+    });
+
+    const timerConfig = vi.mocked(createAccessTokenRefreshTimer).mock
+      .calls[0][0] as AccessTokenRefreshConfig;
+
+    markSessionEndExpected();
+
+    timerConfig.onRefreshError(new Error('Refresh failed'));
+
+    await waitFor(() => {
+      expect(useUserStore.getState().userInfo).toBeNull();
+    });
+
+    expect(readSessionNotice()).toBeUndefined();
   });
 });

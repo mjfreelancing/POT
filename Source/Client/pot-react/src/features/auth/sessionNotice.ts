@@ -15,15 +15,56 @@ function setSessionNotice(message: string): void {
   sessionStorage.setItem(storageKey, message);
 }
 
-/** Reads the recorded message and clears it, so it is shown once. */
-function takeSessionNotice(): string | undefined {
-  const message = sessionStorage.getItem(storageKey);
-
-  if (message !== null) {
-    sessionStorage.removeItem(storageKey);
-  }
-
-  return message ?? undefined;
+/**
+ * Reads the recorded message without clearing it, so a reload that lands on the sign-in screen after the
+ * message was first shown — a service-worker update reload, or the proactive refresh ending the session
+ * before the person looks — cannot lose it before the person sees it.
+ */
+function readSessionNotice(): string | undefined {
+  return sessionStorage.getItem(storageKey) ?? undefined;
 }
 
-export { SESSION_ENDED_NOTICE, setSessionNotice, takeSessionNotice };
+/** Clears the recorded message once the person has signed in, so it cannot reappear later. */
+function clearSessionNotice(): void {
+  sessionStorage.removeItem(storageKey);
+}
+
+const expectedEndStorageKey = buildEnvScopedKey('session-end-expected');
+
+/**
+ * Marks the session end this browser is about to cause as expected, so the sign-out notice is not shown
+ * for it. A person changing their own password signs themselves out on purpose and is told so by the
+ * change-password confirmation.
+ */
+function markSessionEndExpected(): void {
+  sessionStorage.setItem(expectedEndStorageKey, '1');
+}
+
+/**
+ * Reads and clears the expected-end mark, so it suppresses the notice for exactly one sign-out — the one
+ * the browser already knows is coming.
+ */
+function takeSessionEndExpected(): boolean {
+  const wasExpected = sessionStorage.getItem(expectedEndStorageKey) !== null;
+
+  if (wasExpected) {
+    sessionStorage.removeItem(expectedEndStorageKey);
+  }
+
+  return wasExpected;
+}
+
+/** Clears the expected-end mark once the person has signed in again. */
+function clearSessionEndExpected(): void {
+  sessionStorage.removeItem(expectedEndStorageKey);
+}
+
+export {
+  clearSessionEndExpected,
+  clearSessionNotice,
+  markSessionEndExpected,
+  readSessionNotice,
+  SESSION_ENDED_NOTICE,
+  setSessionNotice,
+  takeSessionEndExpected,
+};

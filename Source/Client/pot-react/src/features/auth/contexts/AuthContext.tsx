@@ -12,7 +12,11 @@ import { useMe } from '@/api/hooks';
 import { useLogout } from '@/api/hooks/useAuth';
 import { logger, logoutManager } from '@/concerns';
 import type { User } from '@/data/user';
-import { SESSION_ENDED_NOTICE, setSessionNotice } from '@/features/auth/sessionNotice';
+import {
+  SESSION_ENDED_NOTICE,
+  setSessionNotice,
+  takeSessionEndExpected,
+} from '@/features/auth/sessionNotice';
 import type { DisplayError } from '@/lib';
 import { useUserStore } from '@/stores';
 
@@ -77,24 +81,27 @@ function AuthProviderContent({ children }: { children: ReactNode }) {
   );
 
   // Logout: remove tokens and clear permissions
-  const logout = useCallback(async (reason?: string) => {
-    // log out from the server first since we need the auth token
-    try {
-      await logoutMutation.mutateAsync({});
+  const logout = useCallback(
+    (reason?: string) => {
+      logger.info('Auth', 'User logged out');
 
-      logger.info('Auth', 'Logged out from the server');
-    } catch (error) {
-      logger.error('Auth', 'Error while logging out from the server', error);
-    }
+      // Revoke the server session without waiting for it, so the local sign-out is immediate and the
+      // page the person is leaving never shows a "token refresh failed" error before the sign-in screen.
+      // The call is made before clearSession so the in-flight request still carries the access token.
+      const serverLogout = logoutMutation.mutateAsync({});
 
-    logger.info('Auth', 'User logged out');
+      if (reason && !takeSessionEndExpected()) {
+        setSessionNotice(SESSION_ENDED_NOTICE);
+      }
 
-    if (reason) {
-      setSessionNotice(SESSION_ENDED_NOTICE);
-    }
+      clearSession();
 
-    clearSession();
-  }, [clearSession, logoutMutation]);
+      Promise.resolve(serverLogout).catch(error => {
+        logger.error('Auth', 'Error while logging out from the server', error);
+      });
+    },
+    [clearSession, logoutMutation],
+  );
 
   // Register logout callback with the logout manager
   useEffect(() => {

@@ -8,8 +8,9 @@ import {
   useAccessToken,
 } from '@/features/auth/contexts/AccessTokenContext';
 import {
+  markSessionEndExpected,
+  readSessionNotice,
   SESSION_ENDED_NOTICE,
-  takeSessionNotice,
 } from '@/features/auth/sessionNotice';
 import { FailResult } from '@/lib';
 import { useUserStore } from '@/stores';
@@ -66,7 +67,7 @@ describe('AccessTokenContext', () => {
     expect(await screen.findByText('initialized')).toBeInTheDocument();
 
     expect(useUserStore.getState().userInfo).toBeNull();
-    expect(takeSessionNotice()).toBe(SESSION_ENDED_NOTICE);
+    expect(readSessionNotice()).toBe(SESSION_ENDED_NOTICE);
   });
 
   test('records no notice when the load-time refresh fails with no signed-in person held', async () => {
@@ -78,6 +79,22 @@ describe('AccessTokenContext', () => {
 
     expect(await screen.findByText('initialized')).toBeInTheDocument();
 
-    expect(takeSessionNotice()).toBeUndefined();
+    expect(readSessionNotice()).toBeUndefined();
+  });
+
+  test('records no notice when the load-time end was expected', async () => {
+    vi.mocked(refreshAccessToken).mockResolvedValue(
+      new FailResult(new AuthenticationError('Token refresh failed')),
+    );
+
+    useUserStore.setState({ userInfo: signedInUser });
+    markSessionEndExpected();
+
+    renderProvider();
+
+    expect(await screen.findByText('initialized')).toBeInTheDocument();
+
+    expect(useUserStore.getState().userInfo).toBeNull();
+    expect(readSessionNotice()).toBeUndefined();
   });
 });

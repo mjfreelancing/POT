@@ -11,7 +11,11 @@ import {
 
 import { refreshAccessToken } from '@/api/services/authService';
 import { logger, tokenProvider } from '@/concerns';
-import { SESSION_ENDED_NOTICE, setSessionNotice } from '@/features/auth/sessionNotice';
+import {
+  SESSION_ENDED_NOTICE,
+  setSessionNotice,
+  takeSessionEndExpected,
+} from '@/features/auth/sessionNotice';
 import type { DisplayError } from '@/lib';
 import { useUserStore } from '@/stores';
 
@@ -91,7 +95,10 @@ function AccessTokenProvider({ children }: { children: ReactNode }) {
           const storedUser = useUserStore.getState().userInfo;
 
           if (storedUser) {
-            setSessionNotice(SESSION_ENDED_NOTICE);
+            if (!takeSessionEndExpected()) {
+              setSessionNotice(SESSION_ENDED_NOTICE);
+            }
+
             useUserStore.getState().clearUserInfo();
           }
         }

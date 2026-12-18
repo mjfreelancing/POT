@@ -21,6 +21,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { logger, logoutManager } from '@/concerns';
 import { useErrorContext } from '@/contexts';
+import { markSessionEndExpected } from '@/features/auth/sessionNotice';
 
 import type {
   SettingsSectionFormHandle,
@@ -87,6 +88,9 @@ const ChangePasswordForm = forwardRef<
       }
 
       if (result && result.success) {
+        // This browser signed itself out on purpose, so the sign-out notice is not for it.
+        markSessionEndExpected();
+
         // Show modal dialog instead of toast
         form.reset({
           currentPassword: '',

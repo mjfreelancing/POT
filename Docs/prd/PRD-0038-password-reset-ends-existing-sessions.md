@@ -1,6 +1,6 @@
 # Password reset ends existing sessions PRD
 
-**Status:** Planned
+**Status:** In Progress
 **Priority:** High
 **Last Updated:** 2026-12-15
 **Feature ID:** 0038
@@ -139,7 +139,9 @@ the authority to set the password, and it is not separable from it.
   half is not where the two kinds of sign-out have to be told apart. Every end the person did not ask for
   must reach that record: a request refused because its session is gone, a refresh at load while details
   of a signed-in person are still held, and the proactive refresh timer. No end the person did ask for
-  may record it. For an ordinary request the trigger is a refusal, not a failure to reach the server:
+  may record it: a person who changes their own password asked for the end that change causes, so that
+  browser marks the upcoming end as expected and records no notice for itself, while the person's other
+  browser still does. For an ordinary request the trigger is a refusal, not a failure to reach the server:
   the interceptor acts only on a 401 response, and a request that received no response clears nothing
   and records nothing. The two refresh paths cannot tell those apart, because their contract reports
   one failure whatever the cause, so a refresh that fails for want of a response records the notice as
@@ -150,8 +152,9 @@ the authority to set the password, and it is not separable from it.
   registered callback already reaches, and at the load-time refresh for the end that concludes itself —
   so no shared layer gains a dependency on a feature.
 - **E2.** The message appears only for an involuntary sign-out. A person who signs out deliberately sees
-  the sign-in screen as it is today, with no message. It is shown once and cleared as it is displayed, so
-  it cannot reappear on a later visit to the sign-in screen.
+  the sign-in screen as it is today, with no message. It is cleared once the person signs in rather than
+  as it is displayed, so a reload that lands back on the sign-in screen cannot lose it before it is seen,
+  and it cannot reappear after the person has signed in.
 - **E3.** A person who completes a reset is told in the confirmation that other devices have been signed
   out: in the same paragraph as the sentence announcing the temporary password, following it as a second
   sentence, the confirmation adds "Any other device signed in to your account has been signed out."
@@ -194,8 +197,8 @@ stated reason no proof is possible. A row still unnamed at close-out means a beh
 | C4 | A rule for reviewers rather than a test; the enforcement point's existence is the proof, and new callers are visible as missing calls |
 | C5 | No test — no path exists |
 | D1, D2 | Log assertions in the enforcement point's own fixture, for the signed-in change and the reset |
-| E1 | Client test on the token provider, where the involuntary clear is asserted today: a failed refresh clears the tokens and forwards the involuntary reason. Recording the notice from that reason is asserted in the auth-context test, because the logout handler is where the notice is written. The other two ends are asserted where each concludes the session is gone — the load-time refresh in a test on that context, the timer in a test on the auth context, whose callback is the only site the timer path has to itself |
-| E2 | A client test on the deliberate sign-out path, asserting that signing out records no notice and so leaves the sign-in screen as it is today; plus two existing client tests, unchanged, of which one renders a notice planted for it and the other proves a notice is taken once and cannot reappear |
+| E1 | Client test on the token provider, where the involuntary clear is asserted today: a failed refresh clears the tokens and forwards the involuntary reason. Recording the notice from that reason is asserted in the auth-context test, because the logout handler is where the notice is written. The other two ends are asserted where each concludes the session is gone — the load-time refresh in a test on that context, the timer in a test on the auth context, whose callback is the only site the timer path has to itself. The browser that changed its own password asked for the end it causes, so its end records no notice: that is asserted where the change marks the end expected and where each notice path honours the mark |
+| E2 | A client test on the deliberate sign-out path, asserting that signing out records no notice and so leaves the sign-in screen as it is today; plus client tests that a planted notice is rendered and that the notice is cleared once the person signs in rather than when it is displayed |
 | E3 | Client test on the reset confirmation |
 | E4 | Hosted integration test asserting the refresh failure response is unchanged in status and body |
 | F1 | One unit fixture that stages the interleaving: a sign-in reads the credential, a password write lands before the session row is inserted, and the session keeps the version from that read rather than whatever is current when the row is written. The same fixture asserts session creation records the version the sign-in already read, with no second user read, because a re-read would record the post-write version and reopen the window |
@@ -265,10 +268,11 @@ stated reason no proof is possible. A row still unnamed at close-out means a beh
   transaction boundary and no explicit transaction wraps the two. Whichever caller commits first commits
   the other's pending changes; reset completion depends on this to persist the one-time password as
   used.
-- The client already carries a single sign-in notice that is shown once and cleared as it is read, and
-  account and site deletion already use it before clearing the session. The involuntary sign-out reuses
-  that notice and adds no new screen; what is new is recording it on every end the person did not ask
-  for. A reload can be told apart from a first visit because the signed-in person's details persist.
+- The client already carries a single sign-in notice that account and site deletion already use before
+  clearing the session. The involuntary sign-out reuses that notice and adds no new screen; what is new
+  is recording it on every end the person did not ask for. A reload can be told apart from a first visit
+  because the signed-in person's details persist. The notice is cleared once the person signs in, so a
+  reload cannot lose it before it is seen.
 - No administrative password replacement exists today. Verified: five sites assign the stored hash, and
   none of them is administrative.
 - Sessions are ended by revocation. Nothing in the product deletes a session except user and site
@@ -367,16 +371,16 @@ paths to `Source/Client/pot-react`.
 | E1 — a refused refresh records the notice before it notifies | `tests/concerns/auth/authTokenProvider.test.ts` | modify |
 | E1 — a proactive refresh failure records the notice before the session is cleared, and a deliberate sign-out does not | `tests/features/auth/contexts/AuthContext.test.tsx` | add |
 | E1 — a refresh at load that fails while a signed-in person's details are held records the notice, and one that fails with no details held does not | `tests/features/auth/contexts/AccessTokenContext.test.tsx` | add |
+| E1 — a browser that changed its own password records no notice for the end it asked for | `tests/features/userSettings/sections/changePassword/ChangePasswordForm.test.tsx` marks the end expected; `tests/features/auth/contexts/AuthContext.test.tsx` and `tests/features/auth/contexts/AccessTokenContext.test.tsx` honour the mark | add |
 | E3 — the reset confirmation says other devices were signed out | `tests/features/auth/passwordReset/components/SuccessMessage.test.tsx` | add |
 | A1, A2, C1, C2, E1, E2 — the whole journey across two cookie jars, one sign-in per jar over an identity provisioned for the run, with the temporary password read from the mail sink | `e2e/tests/auth/passwordResetSessions.test.ts` | add |
 
 C4 and C5 have no test, deliberately. C4 is a rule for reviewers: the enforcement point's existence is
 the proof, and a new caller is visible as a missing call. C5 constrains a path that does not exist.
 
-E2's two client halves already pass and neither suite changes. `tests/features/auth/LoginPage.test.tsx`
-renders a notice that is planted for it, and `tests/features/auth/sessionNotice.test.ts` proves a notice
-is taken once and so cannot reappear. This delivery adds the records that notice is rendered from, not
-the rendering.
+E2's client half is covered by `tests/features/auth/LoginPage.test.tsx`, which renders a notice planted
+for it, and `tests/features/auth/sessionNotice.test.ts`, which proves the notice is read without being
+cleared and is cleared once the person signs in.
 
 Every row is red today. No message is shown today when a session ends involuntarily, and the reset
 confirmation does not mention other devices, so the E1 and E3 rows fail before the code that satisfies

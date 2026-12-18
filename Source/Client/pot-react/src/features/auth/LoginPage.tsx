@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { Info } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -9,7 +10,11 @@ import { ErrorSheet } from '@/components/feedback';
 import { logger, useCacheInvalidation } from '@/concerns';
 import { useAuthContext } from '@/features/auth/contexts';
 import LoginForm from '@/features/auth/LoginForm';
-import { takeSessionNotice } from '@/features/auth/sessionNotice';
+import {
+  clearSessionEndExpected,
+  clearSessionNotice,
+  readSessionNotice,
+} from '@/features/auth/sessionNotice';
 import type { DisplayError } from '@/lib';
 
 const LOGIN_TIMEOUT_MS = 120000;
@@ -19,7 +24,7 @@ function LoginPage() {
   const [otherError, setOtherError] = useState<DisplayError | null>(null);
   const [approvalMessage, setApprovalMessage] = useState<string | null>(null);
   // A brief message supplied by whatever ended the previous session, such as the account-deletion block.
-  const [sessionNotice] = useState(takeSessionNotice);
+  const [sessionNotice] = useState(readSessionNotice);
   const navigate = useNavigate();
   const loginMutation = useLogin();
   const { login } = useAuthContext();
@@ -50,6 +55,10 @@ function LoginPage() {
 
         if (response.status === 'Success') {
           logger.info('Auth', 'Login successful');
+
+          // The sign-out notice has served its purpose once the person signs in.
+          clearSessionNotice();
+          clearSessionEndExpected();
 
           // First set the tokens to enable authenticated API calls
           // Note: refreshToken is now in HTTP-only cookie
@@ -91,9 +100,10 @@ function LoginPage() {
         {sessionNotice && (
           <div
             role="status"
-            className="mb-4 rounded-lg border border-border bg-muted/50 p-4 text-sm text-foreground"
+            className="mb-4 flex items-start gap-3 rounded-lg border border-amber-500/50 bg-amber-50 p-4 text-amber-900 dark:border-amber-400/50 dark:bg-amber-950/40 dark:text-amber-200"
           >
-            {sessionNotice}
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p className="text-sm font-medium">{sessionNotice}</p>
           </div>
         )}
         <LoginForm
