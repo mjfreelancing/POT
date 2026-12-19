@@ -34,17 +34,17 @@ in conversation, which leaves no trace once the session ends.
 
 ## 1. Security and correctness in the code
 
-- **F-3 · A completed password reset leaves every existing session valid** — *PRD-0038, discovery open.*
+- **F-3 · A completed password reset leaves every existing session valid** — *PRD-0038, delivered.*
   - `AuthService.cs:311` is the only caller of `RevokeAllSessionsForUserAsync`, and it sits in the
     signed-in password-change path. The reset-completion path revokes nothing and does not increment
     `User.TokenVersion`, so a stolen session survives the reset the user performed to kill it.
   - **Cost of deferring:** the one action a user takes in response to a suspected compromise does not
     disconnect the attacker.
-  - **Raised as [PRD-0038](Docs/prd/PRD-0038-password-reset-ends-existing-sessions-discovery.md).** The
+  - **Raised as [PRD-0038](Docs/prd/PRD-0038-password-reset-ends-existing-sessions.md).** The
     survey it prompted found four flows — reset, sign-up, invitation and re-sent invitation — that make a
     server-generated password the stored credential, and none obliges the recipient to replace it. That
     obligation, and the expiry of an unused invitation, went to
-    [PRD-0032](Docs/prd/PRD-0032-server-issued-passwords-are-temporary-discovery.md), which was broadened
+    [PRD-0032](Docs/prd/PRD-0032-server-issued-passwords-are-temporary.md), which was broadened
     from invitations alone. This item keeps only the revocation rule, which matters because a refresh
     token has no absolute lifetime: `AuthService.cs:330` sets 30 days and
     `AuthSessionService.RotateRefreshToken` rewrites `ExpiresUtc` on every use.
@@ -221,7 +221,7 @@ in conversation, which leaves no trace once the session ends.
     authoritative — and these are the ones that mislead whoever next touches the file.
 
 - **F-21 · The reset path is described as taking a password and revoking every session** — *Request
-  shape corrected on 2026-11-26; the revocation claims belong to PRD-0038.*
+  shape corrected on 2026-11-26; the revocation claims closed with PRD-0038, delivered.*
   - No password is submitted to `/password-reset/verify`. `PasswordReset/Verify/Models/Input.cs` carries
     `Username`, `ReferenceCode` and `VerificationCode`, and the password is generated and emailed as
     `TempPassword` (`RequestPasswordResetService.cs:77`).
@@ -230,15 +230,13 @@ in conversation, which leaves no trace once the session ends.
   - **Corrected.** `Docs/explanation/authentication.md:77-80` said "submit the code with the new
     password". It now names the three values that are submitted and states that the emailed temporary
     password is the one that becomes stored.
-  - **Still open, and left to PRD-0038.** The same section opens by claiming "Both paths end the same
-    way: the password is re-hashed and **every** session for the user is revoked" (`:73`). That is false
-    today and becomes true once the reset path revokes, so correcting it now means correcting it twice.
-    The code it misdescribes is `VerifyPasswordResetService.cs:84`, which writes `user.PasswordHash` and
-    saves with nothing revoked and `TokenVersion` untouched — the F-3 gap itself.
-  - The "What revokes what" table (`auth-and-sessions.md:76-84`) has no reset row. That is an omission
-    rather than a false claim, and the row is written once PRD-0038 decides what it should say.
-  - **Cost of deferring:** until PRD-0038 lands, the explanation page still tells a reader that a password
-    reset ends every session, which is what makes the F-3 gap invisible.
+  - **Closed by PRD-0038.** The same section opens by claiming "Both paths end the same way: the
+    password is re-hashed and **every** session for the user is revoked" (`:73`). That was false before
+    PRD-0038 and is now true; the claim was corrected with that delivery.
+  - The "What revokes what" table (`auth-and-sessions.md:76-84`) had no reset row; the row was written
+    with PRD-0038.
+  - **Cost of deferring:** until PRD-0038 landed, the explanation page still told a reader that a password
+    reset ends every session, which is what made the F-3 gap invisible.
 
 ## 4. Decided, and then needing a build
 
@@ -347,55 +345,35 @@ Each of these was decided on 2026-11-16. What is missing is the work, not the de
 ## 5. The queue after PRD-0038 is approved
 
 Recorded 2026-11-30 while PRD-0038 was still under review, so that the order and the reasons survive a
-lost session. The findings behind each item stay in sections 1–4; this section records only what follows
-PRD-0038, in what order, and what each piece is waiting on. `Docs/prd/README.md` says the next free
+lost session. PRD-0038 is now delivered, so 5.1 is closed and the queue below is the active one. The
+findings behind each item stay in sections 1–4; this section records only what follows PRD-0038, in what
+order, and what each piece is waiting on. `Docs/prd/README.md` says the next free
 number is **PRD-0039**. No number is claimed below: the number is taken from that line when the discovery
 document is opened, not when this queue is written.
 
 ### 5.1 PRD-0038's own close-out
 
-PRD-0038 is `Planning` and under review. Everything here waits for the owner to approve it.
+Delivered. [PRD-0038](Docs/prd/PRD-0038-password-reset-ends-existing-sessions.md) is `Complete`; its
+close-out has run — the Effect-table edits, the session-column migration, ADR-0063's flip to `accepted`,
+F-21's residual, and the deletion of its discovery document. Kept here only so the order of what followed
+it survives.
 
-1. **On the owner's word:** status `Planning` → `Planned`, then `prd-delivery` writes
-   `TASKS-PRD-0038.md` and works one stage at a time. Do not move the status unasked.
-2. **Delivery edits, from the PRD's Effect table:**
-   - `ADR-0036` — three pieces, not one. The reset bullet (`:75-77`) and the version bullet (`:78-83`)
-     both become false; the version bullet already points at ADR-0063. The `Confirmation` **Gap** at
-     `:94-95` does **not** close on its own: the new fixtures prove the *session* version is enforced,
-     while that gap is about the *token* version, and a password change still revokes every session, so
-     removing the token-version comparison would still leave the suite green.
-   - `Docs/explanation/authentication.md:73-75` — "Both paths end the same way … **every** session for
-     the user is revoked", and line 74's "Changing a password also increments the user's token version",
-     which becomes true of both paths.
-   - `Docs/reference/auth-and-sessions.md:70` (`RevokedUtc` says sign-out and password change only) and
-     `:76-84` (the "What revokes what" table has no password-reset row).
-   - `AuthService.cs:70-72` — the global-revoke path list omits reset. Edits an existing comment, so it
-     needs owner approval.
-3. **A new session column means an EF migration.** The developer names it and reviews it; it is never
-   generated unasked. Existing rows are backfilled with their user's current version so the deploy ends
-   no session that is already live.
-4. **ADR-0063** stays `proposed` while PRD-0038 is not `Complete`, and flips to `accepted` in the
-   close-out. Run `docs-check -Update` then `docs-check` again at the flip, because the status change
-   alters the generated index.
-5. **F-21's residual closes here.** "Both paths revoke every session" becomes true, so the explanation
-   page is corrected once, in this delivery, rather than twice.
-6. **Delete `PRD-0038-password-reset-ends-existing-sessions-discovery.md`** once the PRD is approved. It
-   is scratch, and it still carries the original findings that have since been corrected.
+### 5.2 PRD-0032 — PRD written, awaiting owner review
 
-### 5.2 PRD-0032 — already written, discovery unfinished
+The owner asked to be reminded about this one when PRD-0038 is complete; it is, and the reminder has
+been honoured.
 
-The owner asked to be reminded about this one when PRD-0038 is complete.
-
-- [PRD-0032](Docs/prd/PRD-0032-server-issued-passwords-are-temporary-discovery.md) is `Planning`, and all
-  **15** questions in its ROUND 1 (`:158-291`) still have an empty `Answer:` line. The discovery document
-  is what needs finishing, not the PRD.
-- It was broadened from invitations alone: reset, sign-up, invitation and re-sent invitation all make a
-  server-generated password the stored credential, and none obliges the recipient to replace it.
-- **The consequence that changes the design:** a forced change cannot reuse the signed-in endpoint as it
-  stands. `ChangePasswordForm.tsx:106` logs out after a successful change precisely because
-  `ChangePasswordAsync` revokes every session and returns no replacement tokens, so obliging someone to
-  choose a new password at sign-in would sign them straight back out. Either the endpoint grows a
-  session-preserving variant or the flow signs in again; that choice belongs in the rounds.
+- [PRD-0032](Docs/prd/PRD-0032-server-issued-passwords-are-temporary.md) is `Planned`, with discovery
+  complete and the PRD reviewed cleanly. `prd-delivery` can now write `TASKS-PRD-0032.md` and work one
+  stage at a time.
+- The four paths that mail a server-generated password — sign-up, reset, invitation and re-sent
+  invitation — now send a single-use link instead, and no email carries a password. Reset and sign-up
+  links live fifteen minutes, invitation links seven days, and an unused invitation expires the account
+  into a visible `Expired` state with re-invite and delete. The self-sign-up approval gate is unchanged.
+- The reversal of ADR-0024 is recorded in
+  [ADR-0064](Docs/adr/ADR-0064-credential-emails-carry-a-single-use-link-not-a-code-and-a-temporary-password.md),
+  which stays `proposed` until the PRD is Complete and then supersedes ADR-0024.
+- An administrator forcing a password change on any user is out of scope and remains a future PRD.
 
 ### 5.3 Sign-out reliability — a new PRD
 
