@@ -2,14 +2,13 @@ using AllOverIt.Assertion;
 using AllOverIt.Extensions;
 using AllOverIt.Logging.Extensions;
 using AllOverIt.Patterns.Result;
-using AllOverIt.Patterns.Specification;
-using AllOverIt.Patterns.Specification.Extensions;
 using Pot.App.Concerns.Auth;
 using Pot.App.Concerns.Time;
 using Pot.App.Errors;
 using Pot.App.Extensions;
 using Pot.AspNetCore.Concerns.Auth.Models;
 using Pot.Data.Entities;
+using Pot.Data.Repositories.Otp;
 using Pot.Data.Repositories.Users;
 using Pot.Shared.Enumerations;
 using System.IdentityModel.Tokens.Jwt;
@@ -77,40 +76,6 @@ namespace Pot.AspNetCore.Concerns.Auth.Services;
 //
 internal sealed class AuthService : IAuthService
 {
-    private sealed class UserIsNotDisabledSpecification : Specification<UserEntity?>
-    {
-        internal static UserIsNotDisabledSpecification Instance = new();
-
-        public override bool IsSatisfiedBy(UserEntity? candidate)
-        {
-            var status = candidate?.Status;
-
-            return status is not null && status != UserStatus.Disabled;
-        }
-    }
-
-    private sealed class UserProvidedCorrectPasswordSpecification : Specification<UserEntity?>
-    {
-        private readonly IUserPasswordHasher _passwordHasher;
-        private readonly string _password;
-
-        public UserProvidedCorrectPasswordSpecification(IUserPasswordHasher passwordHasher, string password)
-        {
-            _passwordHasher = passwordHasher.WhenNotNull();
-            _password = password;
-        }
-
-        public override bool IsSatisfiedBy(UserEntity? candidate)
-        {
-            if (candidate is null)
-            {
-                return false;
-            }
-
-            return _passwordHasher.IsValidPasswordHash(candidate, _password, candidate.PasswordHash);
-        }
-    }
-
     private const int RefreshTokenExpiryDays = 30;
 
     private readonly IJwtService _jwtService;
@@ -118,23 +83,26 @@ internal sealed class AuthService : IAuthService
     private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriter;
     private readonly IUserPasswordHasher _passwordHasher;
     private readonly IPersistableUserRepository _userRepository;
+    private readonly IOtpRepository _otpRepository;
     private readonly ITimeProvider _timeProvider;
     private readonly ILogger _logger;
 
     public AuthService(IJwtService jwtService, IAuthSessionService authSessionService,
         ISessionEndingPasswordWriter sessionEndingPasswordWriter, IUserPasswordHasher passwordHasher,
-        IPersistableUserRepository userRepository, ITimeProvider timeProvider, ILogger<AuthService> logger)
+        IPersistableUserRepository userRepository, IOtpRepository otpRepository, ITimeProvider timeProvider,
+        ILogger<AuthService> logger)
     {
         _jwtService = jwtService.WhenNotNull();
         _authSessionService = authSessionService.WhenNotNull();
         _sessionEndingPasswordWriter = sessionEndingPasswordWriter.WhenNotNull();
         _passwordHasher = passwordHasher.WhenNotNull();
         _userRepository = userRepository.WhenNotNull();
+        _otpRepository = otpRepository.WhenNotNull();
         _timeProvider = timeProvider.WhenNotNull();
         _logger = logger.WhenNotNull();
     }
 
-    public async Task<EnrichedResult<AuthTokens?>> LoginAsync(string username, string password, LoginRequestContext context,
+    public async Task<EnrichedResult<LoginOutcome>> LoginAsync(string username, string password, LoginRequestContext context,
         CancellationToken cancellationToken)
     {
         _logger.LogCall(this, new { username });
@@ -147,28 +115,32 @@ internal sealed class AuthService : IAuthService
 
             if (user is null)
             {
-                return CreateAuthError();
+                return CreateAuthError<LoginOutcome>();
             }
 
-            var userSpecification = CreateValidUserSpecification(_passwordHasher, password);
-            var credentialsValid = userSpecification.IsSatisfiedBy(user);
-
-            if (!credentialsValid)
+            // A disabled account is answered exactly like an unknown one, so nothing about it is revealed.
+            if (user.Status == UserStatus.Disabled)
             {
-                return CreateAuthError();
+                return CreateAuthError<LoginOutcome>();
             }
 
-            // Auto-enable invited users on first login
-            if (user.Status == UserStatus.Pending)
+            // An account with no password cannot be validated by one; the answer is worded for its state rather
+            // than as a wrong password.
+            if (user.PasswordHash is null)
             {
-                user.Status = UserStatus.Enabled;
+                return await CreatePasswordlessOutcomeAsync(user, cancellationToken);
+            }
+
+            if (!_passwordHasher.IsValidPasswordHash(user, password, user.PasswordHash))
+            {
+                return CreateAuthError<LoginOutcome>();
             }
 
             // Return pending approval status for users awaiting approval
             if (user.Status == UserStatus.Approval)
             {
-                // Return null tokens to indicate no authentication, service layer will handle response
-                return EnrichedResult.Success<AuthTokens?>(null);
+                // Return no tokens to indicate no authentication, service layer will handle response
+                return EnrichedResult.Success(new LoginOutcome(LoginOutcomeStatus.Approval, null));
             }
 
             // 2) Choose the session identifier up front, rather than letting the RowId value generator supply it,
@@ -192,7 +164,7 @@ internal sealed class AuthService : IAuthService
 
             await _userRepository.SaveAsync(cancellationToken);
 
-            return EnrichedResult.Success<AuthTokens?>(authTokens);
+            return EnrichedResult.Success(new LoginOutcome(LoginOutcomeStatus.Success, authTokens));
         }
     }
 
@@ -244,7 +216,7 @@ internal sealed class AuthService : IAuthService
 
             if (subject is null || !Guid.TryParse(subject.Value, out var userRowId))
             {
-                return CreateAuthError();
+                return CreateAuthError<AuthTokens?>();
             }
 
             accessTokenUserRowId = userRowId;
@@ -260,13 +232,13 @@ internal sealed class AuthService : IAuthService
             if (authSession is null)
             {
                 // Unknown refresh token or known session that is no longer active.
-                return CreateAuthError();
+                return CreateAuthError<AuthTokens?>();
             }
 
             if (accessTokenUserRowId is not null && authSession.User.RowId != accessTokenUserRowId.Value)
             {
                 // Prevent token-mix attacks where access-token subject and refresh-token session disagree.
-                return CreateAuthError();
+                return CreateAuthError<AuthTokens?>();
             }
 
             // 2) Rotate tokens on every successful refresh.
@@ -319,6 +291,33 @@ internal sealed class AuthService : IAuthService
         return EnrichedResult.Success(true);
     }
 
+    private async Task<EnrichedResult<LoginOutcome>> CreatePasswordlessOutcomeAsync(UserEntity user, CancellationToken cancellationToken)
+    {
+        // A lapsed invitation is answered the same way whether the account has already moved to Expired or is still
+        // Pending with no live link, so neither reads as a wrong password.
+        if (user.Status == UserStatus.Expired)
+        {
+            return EnrichedResult.Success(new LoginOutcome(LoginOutcomeStatus.InvitationExpired, null));
+        }
+
+        if (user.Status == UserStatus.Pending)
+        {
+            var nowUtc = _timeProvider.GetUtcDateTimeNow();
+
+            var activeInvitations = await _otpRepository
+                .GetActiveRequestsForUsernameAsync(OtpReason.Invitation, user.Username, cancellationToken);
+
+            var hasLiveInvitation = activeInvitations.Any(invitation => invitation.ExpiryUtc > nowUtc);
+
+            var status = hasLiveInvitation ? LoginOutcomeStatus.InvitationLink : LoginOutcomeStatus.InvitationExpired;
+
+            return EnrichedResult.Success(new LoginOutcome(status, null));
+        }
+
+        // An account with no password in any other state cannot be reached by a password.
+        return CreateAuthError<LoginOutcome>();
+    }
+
     private AuthTokens CreateUserAuthTokens(UserEntity user, Guid sessionRowId)
     {
         var accessToken = _jwtService.CreateAccessToken(user, sessionRowId);
@@ -343,17 +342,12 @@ internal sealed class AuthService : IAuthService
         return Convert.ToBase64String(randomNumber);
     }
 
-    private static EnrichedResult<AuthTokens?> CreateAuthError()
+    private static EnrichedResult<T> CreateAuthError<T>()
     {
         // This also applies to attempting to refresh an access token with a refresh token that has expired,
         // and users that are disabled.
         var loginProblem = ApiDetailErrorFactory.CreateAuthError("Invalid username or password");
 
-        return EnrichedResult.Fail<AuthTokens?>(loginProblem);
-    }
-
-    private static ISpecification<UserEntity?> CreateValidUserSpecification(IUserPasswordHasher passwordHasher, string password)
-    {
-        return UserIsNotDisabledSpecification.Instance.And(new UserProvidedCorrectPasswordSpecification(passwordHasher, password));
+        return EnrichedResult.Fail<T>(loginProblem);
     }
 }

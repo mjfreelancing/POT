@@ -12,8 +12,8 @@ public interface IAuthService : IPotScopedDependency
     /// <param name="password">The password supplied for authentication.</param>
     /// <param name="context">The user-agent and client address associated with this sign-in request.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the operation.</param>
-    /// <returns>The authentication result, containing tokens when sign-in succeeds.</returns>
-    Task<EnrichedResult<AuthTokens?>> LoginAsync(string username, string password, LoginRequestContext context, CancellationToken cancellationToken);
+    /// <returns>The sign-in outcome, containing tokens when sign-in succeeds.</returns>
+    Task<EnrichedResult<LoginOutcome>> LoginAsync(string username, string password, LoginRequestContext context, CancellationToken cancellationToken);
     /// <summary>Ends the user's current authentication session.</summary>
     /// <param name="userId">The identifier of the user.</param>
     /// <param name="refreshToken">The refresh token associated with the session.</param>

@@ -10,13 +10,15 @@ public sealed class Response
     {
         public const string Success = nameof(Success);
         public const string Approval = nameof(Approval);
+        public const string InvitationLink = nameof(InvitationLink);
+        public const string InvitationExpired = nameof(InvitationExpired);
     }
 
     /// <summary>Gets the sign-in outcome.</summary>
     public required string Status { get; init; }
     /// <summary>Gets the access token issued after successful sign-in.</summary>
     public string? AccessToken { get; init; }
-    /// <summary>Gets the message explaining why additional approval is required.</summary>
+    /// <summary>Gets the message explaining a non-successful sign-in outcome.</summary>
     public string? Message { get; init; }
 
     /// <summary>Creates a successful sign-in response.</summary>
@@ -37,6 +39,28 @@ public sealed class Response
         return TypedResults.Ok(new Response
         {
             Status = LoginStatus.Approval,
+            Message = message
+        });
+    }
+
+    /// <summary>Creates a response pointing a passwordless account at its live invitation link.</summary>
+    /// <param name="message">The message explaining how to use the invitation link.</param>
+    public static Ok<Response> InvitationLink(string message)
+    {
+        return TypedResults.Ok(new Response
+        {
+            Status = LoginStatus.InvitationLink,
+            Message = message
+        });
+    }
+
+    /// <summary>Creates a response telling a passwordless account its invitation has lapsed.</summary>
+    /// <param name="message">The message explaining how to be re-invited.</param>
+    public static Ok<Response> InvitationExpired(string message)
+    {
+        return TypedResults.Ok(new Response
+        {
+            Status = LoginStatus.InvitationExpired,
             Message = message
         });
     }

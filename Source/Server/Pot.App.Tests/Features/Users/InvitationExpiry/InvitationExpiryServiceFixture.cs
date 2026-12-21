@@ -133,8 +133,6 @@ public class InvitationExpiryServiceFixture : PotFixtureBase
             Username = user?.Username ?? "invited-user",
             Email = user?.Email ?? "invited@example.com",
             Reason = OtpReason.Invitation,
-            RefCode = "123456",
-            OtpCode = "654321",
             Status = OtpStatus.Active,
             LinkTokenHash = "stored-hash",
             CreatedUtc = CurrentUtc.AddDays(-8),

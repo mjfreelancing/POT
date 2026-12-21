@@ -312,8 +312,6 @@ public class ClaimCredentialLinkServiceFixture : PotFixtureBase
             Username = Username,
             Email = RequesterEmail,
             Reason = reason ?? OtpReason.Signup,
-            RefCode = "123456",
-            OtpCode = "654321",
             Status = status,
             LinkTokenHash = LinkTokenGenerator.GetHash(Token),
             CreatedUtc = DateTime.UtcNow,

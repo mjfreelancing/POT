@@ -248,8 +248,6 @@ public class SiteRepositoryFixture : PotFixtureBase
             Username = username,
             Email = $"{username}@example.com",
             Reason = reason,
-            RefCode = "123456",
-            OtpCode = "654321",
             Status = OtpStatus.Active,
             CreatedUtc = DateTime.UtcNow,
             ExpiryUtc = DateTime.UtcNow.AddMinutes(10)

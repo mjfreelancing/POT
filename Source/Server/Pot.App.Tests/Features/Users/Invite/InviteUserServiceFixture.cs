@@ -132,10 +132,6 @@ public class InviteUserServiceFixture : PotFixtureBase
                     Arg.Any<CancellationToken>())
                 .Returns(new UserOtpData
                 {
-                    TempPassword = string.Empty,
-                    TempPasswordHash = string.Empty,
-                    ReferenceCode = string.Empty,
-                    OtpCode = string.Empty,
                     LinkToken = "raw-token",
                     OtpExpiryMinutes = 10080
                 });

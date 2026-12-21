@@ -1,7 +1,6 @@
 using AllOverIt.Assertion;
 using AllOverIt.Logging.Extensions;
 using Microsoft.Extensions.Logging;
-using Pot.App.Concerns.Auth;
 using Pot.App.Concerns.Time;
 using Pot.App.Features.Auth;
 using Pot.App.Features.Otp.Models;
@@ -16,22 +15,18 @@ namespace Pot.App.Features.Otp;
 /// </summary>
 internal sealed class OtpService : IOtpService
 {
-    private sealed record OtpDataContext(OneTimePasswordEntity OtpEntity, string TempPassword, string LinkToken);
-
     private const int RateLimitMinutes = 5;
     private const int RateLimitMaxCount = 3;
     private const int OtpExpiryMinutes = 15;
 
     private readonly IPersistableOtpRepository _otpRepository;
-    private readonly IUserPasswordHasher _passwordHasher;
     private readonly ITimeProvider _timeProvider;
     private readonly ILogger _logger;
 
-    public OtpService(IPersistableOtpRepository otpRepository, IUserPasswordHasher passwordHasher, ITimeProvider timeProvider,
+    public OtpService(IPersistableOtpRepository otpRepository, ITimeProvider timeProvider,
         ILogger<OtpService> logger)
     {
         _otpRepository = otpRepository.WhenNotNull();
-        _passwordHasher = passwordHasher.WhenNotNull();
         _timeProvider = timeProvider.WhenNotNull();
         _logger = logger.WhenNotNull();
     }
@@ -106,17 +101,12 @@ internal sealed class OtpService : IOtpService
             // Invalidate any existing active OTPs for this username (cannot use user entity as it may be null for sign up requests)
             await InvalidateActiveOtpsAsync(reason, username, cancellationToken);
 
-            // destructure OtpDataContext
-            var (otpEntity, tempPassword, linkToken) = AddOtpData(reason, user, username, email, correlationId, expiryMinutes);
+            var linkToken = AddOtpData(reason, user, username, email, correlationId, expiryMinutes);
 
             await _otpRepository.SaveAsync(cancellationToken);
 
             return new UserOtpData
             {
-                TempPassword = tempPassword,
-                TempPasswordHash = otpEntity.TempPasswordHash!,
-                ReferenceCode = otpEntity.RefCode,
-                OtpCode = otpEntity.OtpCode,
                 LinkToken = linkToken,
                 OtpExpiryMinutes = expiryMinutes
             };
@@ -136,16 +126,11 @@ internal sealed class OtpService : IOtpService
     }
 
     // Cannot use username and email from user entity as it may be null for sign up requests
-    private OtpDataContext AddOtpData(OtpReason reason, UserEntity? user, string username, string email, string correlationId,
+    private string AddOtpData(OtpReason reason, UserEntity? user, string username, string email, string correlationId,
         int expiryMinutes)
     {
         var currentUtc = _timeProvider.GetUtcDateTimeNow();
 
-        var tempPassword = PasswordGenerator.Create(PasswordGenerator.DefaultLength);
-        var tempPasswordHash = _passwordHasher.GetHash(user, tempPassword);
-
-        var referenceCode = OtpGenerator.Create();
-        var verificationCode = OtpGenerator.Create();
         var linkToken = LinkTokenGenerator.Create();
 
         var otpEntity = new OneTimePasswordEntity
@@ -154,9 +139,6 @@ internal sealed class OtpService : IOtpService
             Username = username,
             Email = email,
             Reason = reason,
-            RefCode = referenceCode,
-            OtpCode = verificationCode,
-            TempPasswordHash = tempPasswordHash,
             LinkTokenHash = LinkTokenGenerator.GetHash(linkToken),
             Status = OtpStatus.Active,
             CreatedUtc = currentUtc,
@@ -166,6 +148,6 @@ internal sealed class OtpService : IOtpService
 
         _otpRepository.Add(otpEntity);
 
-        return new OtpDataContext(otpEntity, tempPassword, linkToken);
+        return linkToken;
     }
 }

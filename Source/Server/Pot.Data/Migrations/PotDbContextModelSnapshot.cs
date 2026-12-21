@@ -294,20 +294,10 @@ namespace Pot.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<string>("OtpCode")
-                        .IsRequired()
-                        .HasMaxLength(6)
-                        .HasColumnType("character varying(6)");
-
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
-
-                    b.Property<string>("RefCode")
-                        .IsRequired()
-                        .HasMaxLength(6)
-                        .HasColumnType("character varying(6)");
 
                     b.Property<Guid>("RowId")
                         .ValueGeneratedOnAdd()
@@ -317,10 +307,6 @@ namespace Pot.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
-
-                    b.Property<string>("TempPasswordHash")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
 
                     b.Property<int?>("UserId")
                         .HasColumnType("integer");
@@ -347,8 +333,6 @@ namespace Pot.Data.Migrations
                     b.HasIndex("UserId");
 
                     b.HasIndex("Status", "ExpiryUtc");
-
-                    b.HasIndex("Reason", "Username", "RefCode");
 
                     b.HasIndex("Username", "Status", "CreatedUtc");
 

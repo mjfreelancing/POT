@@ -7395,7 +7395,7 @@
               "null",
               "string"
             ],
-            "description": "Gets the message explaining why additional approval is required."
+            "description": "Gets the message explaining a non-successful sign-in outcome."
           }
         },
         "description": "Describes the result of a user sign-in attempt."

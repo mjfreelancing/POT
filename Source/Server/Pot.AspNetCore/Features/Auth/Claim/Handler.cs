@@ -51,14 +51,24 @@ internal sealed class Handler
 
             var authResult = await authService.LoginAsync(output.Value.Username!, request.Password, loginContext, cancellationToken);
 
-            if (!authResult.IsSuccess || authResult.Value is null)
+            if (!authResult.IsSuccess)
             {
                 return TypedResults.Problem(authResult.Error!.ToProblemDetails());
             }
 
-            RefreshTokenHelper.SetCookie(httpContext, authResult.Value.RefreshToken, authOptions);
+            var authTokens = authResult.Value!.Tokens;
 
-            accessToken = authResult.Value.AccessToken;
+            if (authTokens is null)
+            {
+                // A reset or invitation claim sets the password, so sign-in always succeeds; no token pair means
+                // the outcome cannot be used, which is an unexpected state rather than a claim failure.
+                var signInError = ApiDetailErrorFactory.CreateAuthError("Invalid Request");
+                return TypedResults.Problem(signInError.ToProblemDetails());
+            }
+
+            RefreshTokenHelper.SetCookie(httpContext, authTokens.RefreshToken, authOptions);
+
+            accessToken = authTokens.AccessToken;
         }
 
         return Response.Ok(output.Value, accessToken);

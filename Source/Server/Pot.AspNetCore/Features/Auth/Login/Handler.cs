@@ -35,16 +35,32 @@ internal sealed class Handler
             return TypedResults.Problem(authResult.Error!.ToProblemDetails());
         }
 
-        if (authResult.Value is null)
+        var outcome = authResult.Value!;
+
+        if (outcome.Status == LoginOutcomeStatus.Approval)
         {
             // Successful credential validation but account pending approval
             return Response.Approval("Your account is pending approval. You'll receive an email when your account is activated.");
         }
 
+        if (outcome.Status == LoginOutcomeStatus.InvitationLink)
+        {
+            // The account has no password and a live invitation points at its link.
+            return Response.InvitationLink("This account has no password yet. Use the link from your invitation email to choose your password and sign in.");
+        }
+
+        if (outcome.Status == LoginOutcomeStatus.InvitationExpired)
+        {
+            // The account has no password and its invitation has lapsed.
+            return Response.InvitationExpired("Your invitation has lapsed. Ask the person who invited you to send a new invitation.");
+        }
+
+        var authTokens = outcome.Tokens!;
+
         // Successful login - set refresh token as HTTP-only cookie
-        RefreshTokenHelper.SetCookie(httpContext, authResult.Value.RefreshToken, authOptions);
+        RefreshTokenHelper.SetCookie(httpContext, authTokens.RefreshToken, authOptions);
 
         // RefreshToken is set as HTTP-only cookie, not in response body
-        return Response.Success(authResult.Value.AccessToken);
+        return Response.Success(authTokens.AccessToken);
     }
 }

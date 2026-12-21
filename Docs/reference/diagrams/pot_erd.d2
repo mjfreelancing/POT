@@ -103,11 +103,8 @@ auth.OneTimePassword: {
   Username: citext(100) \[NOT NULL\]
   Email: citext(100) \[NOT NULL\]
   Reason: character varying(50)(50) \[NOT NULL\]
-  RefCode: character varying(6)(6) \[NOT NULL\]
-  OtpCode: character varying(6)(6) \[NOT NULL\]
   AttemptCount: integer \[NOT NULL\]
   Status: character varying(50)(50) \[NOT NULL\]
-  TempPasswordHash: character varying(100)(100)
   LinkTokenHash: character varying(100)(100)
   CreatedUtc: timestamp with time zone \[NOT NULL\]
   ExpiryUtc: timestamp with time zone \[NOT NULL\]

@@ -13,7 +13,6 @@ public class OtpRepositoryFixture : PotFixtureBase
 {
     private const string Username = "otp-user";
     private const string OtherUsername = "other-otp-user";
-    private const string ReferenceCode = "123456";
 
     private sealed class TestContext : IDisposable
     {
@@ -210,40 +209,6 @@ public class OtpRepositoryFixture : PotFixtureBase
         }
     }
 
-    public class GetRequestsForUsernameAndRefCodeAsync : OtpRepositoryFixture
-    {
-        [Fact]
-        public async Task Should_Return_The_Matching_Request()
-        {
-            using var context = CreateTestContext();
-            var now = CreateNow();
-
-            var matching = CreateOtp(OtpReason.Signup, OtpStatus.Active, now, now.AddMinutes(10), Username, ReferenceCode);
-            var differentRefCode = CreateOtp(OtpReason.Signup, OtpStatus.Active, now, now.AddMinutes(10), Username, "654321");
-
-            await context.AddOtpRequestsAsync(matching, differentRefCode);
-
-            var result = await context.Repository.GetRequestsForUsernameAndRefCodeAsync(OtpReason.Signup, Username, ReferenceCode, Xunit.TestContext.Current.CancellationToken);
-
-            result.Count.ShouldBe(1);
-            result[0].RowId.ShouldBe(matching.RowId);
-        }
-
-        [Fact]
-        public async Task Should_Return_Empty_List_When_Nothing_Matches()
-        {
-            using var context = CreateTestContext();
-            var now = CreateNow();
-
-            var passwordReset = CreateOtp(OtpReason.PasswordReset, OtpStatus.Active, now, now.AddMinutes(10), Username, ReferenceCode);
-            await context.AddOtpRequestsAsync(passwordReset);
-
-            var result = await context.Repository.GetRequestsForUsernameAndRefCodeAsync(OtpReason.Signup, Username, ReferenceCode, Xunit.TestContext.Current.CancellationToken);
-
-            result.ShouldBeEmpty();
-        }
-    }
-
     public class GetRequestsByLinkTokenHashAsync : OtpRepositoryFixture
     {
         [Fact]
@@ -285,7 +250,7 @@ public class OtpRepositoryFixture : PotFixtureBase
     }
 
     private static OneTimePasswordEntity CreateOtp(OtpReason reason, OtpStatus status, DateTime createdUtc, DateTime expiryUtc,
-        string username = Username, string referenceCode = ReferenceCode, string? linkTokenHash = null)
+        string username = Username, string? linkTokenHash = null)
     {
         return new OneTimePasswordEntity
         {
@@ -294,8 +259,6 @@ public class OtpRepositoryFixture : PotFixtureBase
             Username = username,
             Email = $"{username}@example.com",
             Reason = reason,
-            RefCode = referenceCode,
-            OtpCode = "654321",
             Status = status,
             LinkTokenHash = linkTokenHash,
             CreatedUtc = createdUtc,

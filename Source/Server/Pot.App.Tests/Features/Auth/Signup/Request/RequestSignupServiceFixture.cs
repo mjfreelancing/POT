@@ -38,10 +38,6 @@ public class RequestSignupServiceFixture : PotFixtureBase
                 .AddOtpDataForUserAsync(OtpReason.Signup, Username, Email, Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(new UserOtpData
                 {
-                    TempPassword = string.Empty,
-                    TempPasswordHash = string.Empty,
-                    ReferenceCode = string.Empty,
-                    OtpCode = string.Empty,
                     LinkToken = "raw-token",
                     OtpExpiryMinutes = 15
                 });

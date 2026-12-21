@@ -7,6 +7,7 @@ using Pot.App.Errors;
 using Pot.AspNetCore.Concerns.Auth.Models;
 using Pot.AspNetCore.Concerns.Auth.Services;
 using Pot.Data.Entities;
+using Pot.Data.Repositories.Otp;
 using Pot.Data.Repositories.Users;
 using Pot.Shared.Enumerations;
 using Pot.TestUtils;
@@ -25,6 +26,7 @@ public class AuthServiceFixture : PotFixtureBase
     private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake;
     private readonly IUserPasswordHasher _passwordHasherFake;
     private readonly IPersistableUserRepository _userRepositoryFake;
+    private readonly IOtpRepository _otpRepositoryFake;
     private readonly ITimeProvider _timeProviderFake;
 
     public AuthServiceFixture()
@@ -34,6 +36,7 @@ public class AuthServiceFixture : PotFixtureBase
         _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
         _passwordHasherFake = Substitute.For<IUserPasswordHasher>();
         _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
+        _otpRepositoryFake = Substitute.For<IOtpRepository>();
         _timeProviderFake = Substitute.For<ITimeProvider>();
     }
 
@@ -105,7 +108,7 @@ public class AuthServiceFixture : PotFixtureBase
         }
 
         [Fact]
-        public async Task Should_Fail_And_Not_Create_A_Session_When_The_User_Has_No_Password()
+        public async Task Should_Fail_And_Not_Create_A_Session_When_An_Enabled_User_Has_No_Password()
         {
             var user = CreateUser();
             user.PasswordHash = null;
@@ -115,15 +118,89 @@ public class AuthServiceFixture : PotFixtureBase
                 .GetByUsernameAsync(user.Username, Arg.Any<CancellationToken>())
                 .Returns(user);
 
-            _passwordHasherFake
-                .IsValidPasswordHash(user, password, null!)
-                .Returns(false);
-
             var service = CreateService();
 
             var result = await service.LoginAsync(user.Username, password, CreateLoginRequestContext(), TestContext.Current.CancellationToken);
 
             AssertAuthFailure(result);
+            AssertNoSessionCreated();
+            await AssertNoSaveAsync();
+        }
+
+        [Fact]
+        public async Task Should_Point_At_The_Invitation_Link_When_A_Passwordless_Pending_User_Has_A_Live_Invitation()
+        {
+            SetCurrentTime();
+
+            var user = CreateUser(UserStatus.Pending);
+            user.PasswordHash = null;
+            var password = Create<string>();
+
+            _userRepositoryFake
+                .GetByUsernameAsync(user.Username, Arg.Any<CancellationToken>())
+                .Returns(user);
+
+            _otpRepositoryFake
+                .GetActiveRequestsForUsernameAsync(OtpReason.Invitation, user.Username, Arg.Any<CancellationToken>())
+                .Returns([CreateInvitation(user, expiryUtc: _nowUtc.AddDays(1))]);
+
+            var service = CreateService();
+
+            var result = await service.LoginAsync(user.Username, password, CreateLoginRequestContext(), TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value!.Status.ShouldBe(LoginOutcomeStatus.InvitationLink);
+            result.Value.Tokens.ShouldBeNull();
+            AssertNoSessionCreated();
+            await AssertNoSaveAsync();
+        }
+
+        [Fact]
+        public async Task Should_Say_The_Invitation_Lapsed_When_A_Passwordless_Pending_User_Has_No_Live_Invitation()
+        {
+            SetCurrentTime();
+
+            var user = CreateUser(UserStatus.Pending);
+            user.PasswordHash = null;
+            var password = Create<string>();
+
+            _userRepositoryFake
+                .GetByUsernameAsync(user.Username, Arg.Any<CancellationToken>())
+                .Returns(user);
+
+            _otpRepositoryFake
+                .GetActiveRequestsForUsernameAsync(OtpReason.Invitation, user.Username, Arg.Any<CancellationToken>())
+                .Returns([]);
+
+            var service = CreateService();
+
+            var result = await service.LoginAsync(user.Username, password, CreateLoginRequestContext(), TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value!.Status.ShouldBe(LoginOutcomeStatus.InvitationExpired);
+            result.Value.Tokens.ShouldBeNull();
+            AssertNoSessionCreated();
+            await AssertNoSaveAsync();
+        }
+
+        [Fact]
+        public async Task Should_Say_The_Invitation_Lapsed_When_A_Passwordless_Expired_User_Signs_In()
+        {
+            var user = CreateUser(UserStatus.Expired);
+            user.PasswordHash = null;
+            var password = Create<string>();
+
+            _userRepositoryFake
+                .GetByUsernameAsync(user.Username, Arg.Any<CancellationToken>())
+                .Returns(user);
+
+            var service = CreateService();
+
+            var result = await service.LoginAsync(user.Username, password, CreateLoginRequestContext(), TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value!.Status.ShouldBe(LoginOutcomeStatus.InvitationExpired);
+            result.Value.Tokens.ShouldBeNull();
             AssertNoSessionCreated();
             await AssertNoSaveAsync();
         }
@@ -149,7 +226,8 @@ public class AuthServiceFixture : PotFixtureBase
             var result = await service.LoginAsync(user.Username, password, CreateLoginRequestContext(), TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeTrue();
-            result.Value.ShouldBeNull();
+            result.Value!.Status.ShouldBe(LoginOutcomeStatus.Approval);
+            result.Value.Tokens.ShouldBeNull();
 
             _jwtServiceFake
                 .DidNotReceive()
@@ -200,7 +278,7 @@ public class AuthServiceFixture : PotFixtureBase
 
             result.IsSuccess.ShouldBeTrue();
 
-            var authTokens = result.Value.ShouldBeOfType<AuthTokens>();
+            var authTokens = result.Value!.Tokens.ShouldBeOfType<AuthTokens>();
 
             authTokens.AccessToken.ShouldBe(accessToken);
             authTokens.RefreshToken.ShouldNotBeNullOrWhiteSpace();
@@ -222,35 +300,6 @@ public class AuthServiceFixture : PotFixtureBase
             _jwtServiceFake
                 .Received(1)
                 .CreateAccessToken(user, createdSessionRowId!.Value);
-
-            await _userRepositoryFake
-                .Received(1)
-                .SaveAsync(Arg.Any<CancellationToken>());
-        }
-
-        [Fact]
-        public async Task Should_Enable_The_User_When_A_Pending_User_Logs_In()
-        {
-            SetCurrentTime();
-
-            var user = CreateUser(UserStatus.Pending);
-            var password = Create<string>();
-
-            _userRepositoryFake
-                .GetByUsernameAsync(user.Username, Arg.Any<CancellationToken>())
-                .Returns(user);
-
-            _passwordHasherFake
-                .IsValidPasswordHash(user, password, user.PasswordHash)
-                .Returns(true);
-
-            var service = CreateService();
-
-            var result = await service.LoginAsync(user.Username, password, CreateLoginRequestContext(), TestContext.Current.CancellationToken);
-
-            result.IsSuccess.ShouldBeTrue();
-
-            user.Status.ShouldBe(UserStatus.Enabled);
 
             await _userRepositoryFake
                 .Received(1)
@@ -597,7 +646,7 @@ public class AuthServiceFixture : PotFixtureBase
         var logger = Substitute.For<ILogger<AuthService>>();
 
         return new AuthService(_jwtServiceFake, _authSessionServiceFake, _sessionEndingPasswordWriterFake,
-            _passwordHasherFake, _userRepositoryFake, _timeProviderFake, logger);
+            _passwordHasherFake, _userRepositoryFake, _otpRepositoryFake, _timeProviderFake, logger);
     }
 
     private void SetCurrentTime()
@@ -619,6 +668,23 @@ public class AuthServiceFixture : PotFixtureBase
         user.Status = status ?? UserStatus.Enabled;
 
         return user;
+    }
+
+    private static OneTimePasswordEntity CreateInvitation(UserEntity user, DateTime expiryUtc)
+    {
+        return new OneTimePasswordEntity
+        {
+            RowId = Guid.NewGuid(),
+            CorrelationId = Guid.NewGuid().ToString("N"),
+            Username = user.Username,
+            Email = user.Email,
+            Reason = OtpReason.Invitation,
+            Status = OtpStatus.Active,
+            LinkTokenHash = "stored-link-token-hash",
+            CreatedUtc = expiryUtc.AddDays(-7),
+            ExpiryUtc = expiryUtc,
+            User = user
+        };
     }
 
     private AuthSessionEntity CreateAuthSession(UserEntity user)
@@ -649,7 +715,7 @@ public class AuthServiceFixture : PotFixtureBase
         return new ClaimsPrincipal(identity);
     }
 
-    private static void AssertAuthFailure(EnrichedResult<AuthTokens?> result)
+    private static void AssertAuthFailure<T>(EnrichedResult<T> result)
     {
         result.IsFail.ShouldBeTrue();
 

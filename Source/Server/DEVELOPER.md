@@ -129,7 +129,7 @@ Source/Server/
 │   ├── DependencyRegistrar.cs  # Marker class for auto-registration
 │   └── Program.cs         # Application startup and configuration
 ├── Pot.Data/              # Data Layer - EF Core, entities, repositories
-│   ├── Annotations/       # Custom data annotations (CiText, MediumString, OtpCode, SmallString)
+│   ├── Annotations/       # Custom data annotations (CiText, MediumString, SmallString)
 │   ├── Configuration/     # Database configuration
 │   ├── Entities/          # Database entities (AccountEntity, ExpenseEntity, IncomeEntity, etc.)
 │   ├── Extensions/        # EF Core extensions and query helpers
@@ -4301,11 +4301,9 @@ public sealed class AccountEntity : EntityBase
 7. **Create custom validation attributes** for domain-specific rules
 
    ```csharp
-   // OneTimePasswordEntity.cs - see Pot.Data/Annotations/
-   [Required]
-   [MaxLength(6)]
-   [OtpCode]
-   public required string OtpCode { get; set; }
+   // Example: Pot.Data/Annotations/SmallStringAttribute.cs
+   [SmallString]
+   public required string DisplayName { get; set; }
    ```
 
 ### Entity Configuration
@@ -4703,8 +4701,8 @@ public sealed class ExpenseEntity : EntityBase
 ```csharp
 [Index(nameof(Status), nameof(ExpiryUtc))]
 [Index(nameof(Username), nameof(Status), nameof(CreatedUtc))]
-[Index(nameof(Reason), nameof(Username), nameof(RefCode))]
 [Index(nameof(ExpiryUtc))]
+[Index(nameof(LinkTokenHash))]
 public sealed class OneTimePasswordEntity : EntityBase
 {
     // Properties...
