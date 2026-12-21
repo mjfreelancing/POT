@@ -50,8 +50,13 @@ internal sealed class UserPasswordHasher : IUserPasswordHasher
 
     // Unlike GetHash which will not have a user during signup, this method will always have a user
     // since it is only used to verify when the user is logging in or changing their password.
-    public bool IsValidPasswordHash(UserEntity user, string password, string passwordHash)
+    public bool IsValidPasswordHash(UserEntity user, string password, string? passwordHash)
     {
+        if (passwordHash is null)
+        {
+            return false;
+        }
+
         var verificationResult = _passwordHasher.VerifyHashedPassword(user!, passwordHash, password);
 
         return verificationResult == PasswordVerificationResult.Success;

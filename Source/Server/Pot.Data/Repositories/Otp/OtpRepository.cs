@@ -56,4 +56,12 @@ internal sealed class OtpRepository : PersistableRepository, IPersistableOtpRepo
             .Where(otp => otp.Reason == reason && otp.Username == username && otp.RefCode == referenceCode)
             .ToListAsync(cancellationToken);
     }
+
+    public Task<List<OneTimePasswordEntity>> GetRequestsByLinkTokenHashAsync(string linkTokenHash, CancellationToken cancellationToken)
+    {
+        // There should only be one, but there IS a chance of duplicates
+        return OneTimePasswords
+            .Where(otp => otp.LinkTokenHash == linkTokenHash)
+            .ToListAsync(cancellationToken);
+    }
 }

@@ -1,6 +1,6 @@
 # Server-issued passwords are temporary PRD
 
-**Status:** Planned
+**Status:** In Progress
 **Priority:** High
 **Last Updated:** 2026-12-19
 **Feature ID:** 0032

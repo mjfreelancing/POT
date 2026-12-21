@@ -26,9 +26,8 @@ public sealed class UserEntity : EntityBase
 
     public required UserStatus Status { get; set; }
 
-    [Required]
     [MediumString]  // Hash is not a fixed length, but typically a little over 80 - see comment in UserPasswordHasher
-    public required string PasswordHash { get; set; }
+    public string? PasswordHash { get; set; }
 
     // Incremented each time user logs out or password is changed.
     // Used to invalidate all previously issued access tokens.

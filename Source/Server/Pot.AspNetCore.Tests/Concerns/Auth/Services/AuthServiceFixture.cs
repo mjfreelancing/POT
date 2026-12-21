@@ -105,6 +105,30 @@ public class AuthServiceFixture : PotFixtureBase
         }
 
         [Fact]
+        public async Task Should_Fail_And_Not_Create_A_Session_When_The_User_Has_No_Password()
+        {
+            var user = CreateUser();
+            user.PasswordHash = null;
+            var password = Create<string>();
+
+            _userRepositoryFake
+                .GetByUsernameAsync(user.Username, Arg.Any<CancellationToken>())
+                .Returns(user);
+
+            _passwordHasherFake
+                .IsValidPasswordHash(user, password, null!)
+                .Returns(false);
+
+            var service = CreateService();
+
+            var result = await service.LoginAsync(user.Username, password, CreateLoginRequestContext(), TestContext.Current.CancellationToken);
+
+            AssertAuthFailure(result);
+            AssertNoSessionCreated();
+            await AssertNoSaveAsync();
+        }
+
+        [Fact]
         public async Task Should_Return_No_Tokens_And_Not_Create_A_Session_When_The_User_Is_Awaiting_Approval()
         {
             SetCurrentTime();

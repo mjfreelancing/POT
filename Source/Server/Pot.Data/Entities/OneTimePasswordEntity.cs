@@ -19,6 +19,9 @@ namespace Pot.Data.Entities;
 // 4. GetRequestsForUsernameAndRefCodeAsync - Verify OTP:
 //    WHERE Reason = @reason AND Username = @username AND RefCode = @refCode
 //
+// 5. GetRequestsByLinkTokenHashAsync - Claim a link:
+//    WHERE LinkTokenHash = @linkTokenHash
+//
 // Note: Reason is optional in methods 1-3, so indexes cannot rely on Reason as leading column
 
 
@@ -26,6 +29,7 @@ namespace Pot.Data.Entities;
 [Index(nameof(Username), nameof(Status), nameof(CreatedUtc))]  // CountFailedRequestsForUsernameAsync + GetActiveRequestsForUsernameAsync
 [Index(nameof(Reason), nameof(Username), nameof(RefCode))]  // GetRequestsForUsernameAndRefCodeAsync (Reason is required)
 [Index(nameof(ExpiryUtc))]  // General expiry cleanup queries
+[Index(nameof(LinkTokenHash))]  // GetRequestsByLinkTokenHashAsync
 public sealed class OneTimePasswordEntity : EntityBase
 {
     // For correlation with telemetry and logs
@@ -64,6 +68,10 @@ public sealed class OneTimePasswordEntity : EntityBase
 
     [MediumString]  // Hash is not a fixed length, but typically a little over 80 - see comment in UserPasswordHasher
     public string? TempPasswordHash { get; set; }
+
+    /// <summary>Gets or sets the hash of the single-use link token, when the request is claimed through a link.</summary>
+    [MediumString]
+    public string? LinkTokenHash { get; set; }
 
     public required DateTime CreatedUtc { get; set; }
     public required DateTime ExpiryUtc { get; set; }

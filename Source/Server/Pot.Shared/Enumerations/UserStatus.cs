@@ -10,6 +10,7 @@ public sealed class UserStatus : EnrichedEnum<UserStatus>
     public static readonly UserStatus Disabled = new(2);
     public static readonly UserStatus Pending = new(3);
     public static readonly UserStatus Approval = new(4);
+    public static readonly UserStatus Expired = new(5);
 
     private UserStatus(int value, [CallerMemberName] string? name = default)
         : base(value, name!)

@@ -244,13 +244,48 @@ public class OtpRepositoryFixture : PotFixtureBase
         }
     }
 
+    public class GetRequestsByLinkTokenHashAsync : OtpRepositoryFixture
+    {
+        [Fact]
+        public async Task Should_Return_The_Matching_Request()
+        {
+            using var context = CreateTestContext();
+            var now = CreateNow();
+
+            var matching = CreateOtp(OtpReason.Signup, OtpStatus.Active, now, now.AddMinutes(10), linkTokenHash: "link-token-hash");
+            var otherHash = CreateOtp(OtpReason.Signup, OtpStatus.Active, now, now.AddMinutes(10), linkTokenHash: "other-link-token-hash");
+
+            await context.AddOtpRequestsAsync(matching, otherHash);
+
+            var result = await context.Repository.GetRequestsByLinkTokenHashAsync("link-token-hash", Xunit.TestContext.Current.CancellationToken);
+
+            result.Count.ShouldBe(1);
+            result[0].RowId.ShouldBe(matching.RowId);
+        }
+
+        [Fact]
+        public async Task Should_Return_Empty_List_When_Nothing_Matches()
+        {
+            using var context = CreateTestContext();
+            var now = CreateNow();
+
+            var otherHash = CreateOtp(OtpReason.Signup, OtpStatus.Active, now, now.AddMinutes(10), linkTokenHash: "other-link-token-hash");
+
+            await context.AddOtpRequestsAsync(otherHash);
+
+            var result = await context.Repository.GetRequestsByLinkTokenHashAsync("link-token-hash", Xunit.TestContext.Current.CancellationToken);
+
+            result.ShouldBeEmpty();
+        }
+    }
+
     private static DateTime CreateNow()
     {
         return new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
     }
 
     private static OneTimePasswordEntity CreateOtp(OtpReason reason, OtpStatus status, DateTime createdUtc, DateTime expiryUtc,
-        string username = Username, string referenceCode = ReferenceCode)
+        string username = Username, string referenceCode = ReferenceCode, string? linkTokenHash = null)
     {
         return new OneTimePasswordEntity
         {
@@ -262,6 +297,7 @@ public class OtpRepositoryFixture : PotFixtureBase
             RefCode = referenceCode,
             OtpCode = "654321",
             Status = status,
+            LinkTokenHash = linkTokenHash,
             CreatedUtc = createdUtc,
             ExpiryUtc = expiryUtc
         };
