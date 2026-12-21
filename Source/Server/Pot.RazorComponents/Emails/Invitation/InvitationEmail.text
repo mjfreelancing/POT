@@ -3,28 +3,15 @@ POT - Invitation
 
 Hello {DisplayName},
 
-{InvitedByLabel} has created an account for you on the site {SiteName}. Use the details below to sign in.
+{InvitedByLabel} has created an account for you on the site {SiteName}. Use the link below to choose your password and activate your account.
 
+CHOOSE YOUR PASSWORD
+--------------------
+{CredentialLink}
 
-USERNAME
---------
-{Username}
-
-
-TEMPORARY PASSWORD
-------------------
-{TempPassword}
-Use this password to sign in. Change it after your first login.
-
-
-NEXT STEPS
-----------
-1. Sign in at https://payontime.com.au/login
-2. Use your username and temporary password
-3. Change your password after sign in
+Your username is {Username}. The link is valid for 7 days and can be used once.
 
 If you did not expect this invitation, you can ignore this email.
-
 
 ---
 POT

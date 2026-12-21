@@ -78,18 +78,25 @@ internal sealed class OtpService : IOtpService
     public Task<UserOtpData> AddOtpDataForUserAsync(OtpReason reason, string username, string email, string correlationId,
         CancellationToken cancellationToken)
     {
-        return AddOtpDataForUserAsync(reason, null, username, email, correlationId, cancellationToken);
+        return AddOtpDataForUserAsync(reason, null, username, email, correlationId, OtpExpiryMinutes, cancellationToken);
     }
 
     /// <inheritdoc />
     public Task<UserOtpData> AddOtpDataForUserAsync(OtpReason reason, UserEntity user, string correlationId,
         CancellationToken cancellationToken)
     {
-        return AddOtpDataForUserAsync(reason, user, user.Username, user.Email, correlationId, cancellationToken);
+        return AddOtpDataForUserAsync(reason, user, correlationId, OtpExpiryMinutes, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<UserOtpData> AddOtpDataForUserAsync(OtpReason reason, UserEntity user, string correlationId,
+        int expiryMinutes, CancellationToken cancellationToken)
+    {
+        return AddOtpDataForUserAsync(reason, user, user.Username, user.Email, correlationId, expiryMinutes, cancellationToken);
     }
 
     private async Task<UserOtpData> AddOtpDataForUserAsync(OtpReason reason, UserEntity? user, string username, string email,
-        string correlationId, CancellationToken cancellationToken)
+        string correlationId, int expiryMinutes, CancellationToken cancellationToken)
     {
         // Pro-actively expire old requests in case the background job hasn't run recently
         await UpdateExpiredRequestsAsync(reason, cancellationToken);
@@ -100,7 +107,7 @@ internal sealed class OtpService : IOtpService
             await InvalidateActiveOtpsAsync(reason, username, cancellationToken);
 
             // destructure OtpDataContext
-            var (otpEntity, tempPassword, linkToken) = AddOtpData(reason, user, username, email, correlationId);
+            var (otpEntity, tempPassword, linkToken) = AddOtpData(reason, user, username, email, correlationId, expiryMinutes);
 
             await _otpRepository.SaveAsync(cancellationToken);
 
@@ -111,7 +118,7 @@ internal sealed class OtpService : IOtpService
                 ReferenceCode = otpEntity.RefCode,
                 OtpCode = otpEntity.OtpCode,
                 LinkToken = linkToken,
-                OtpExpiryMinutes = OtpExpiryMinutes
+                OtpExpiryMinutes = expiryMinutes
             };
         }
     }
@@ -129,7 +136,8 @@ internal sealed class OtpService : IOtpService
     }
 
     // Cannot use username and email from user entity as it may be null for sign up requests
-    private OtpDataContext AddOtpData(OtpReason reason, UserEntity? user, string username, string email, string correlationId)
+    private OtpDataContext AddOtpData(OtpReason reason, UserEntity? user, string username, string email, string correlationId,
+        int expiryMinutes)
     {
         var currentUtc = _timeProvider.GetUtcDateTimeNow();
 
@@ -152,7 +160,7 @@ internal sealed class OtpService : IOtpService
             LinkTokenHash = LinkTokenGenerator.GetHash(linkToken),
             Status = OtpStatus.Active,
             CreatedUtc = currentUtc,
-            ExpiryUtc = currentUtc.AddMinutes(OtpExpiryMinutes),
+            ExpiryUtc = currentUtc.AddMinutes(expiryMinutes),
             User = user // If not null, tracking is required for this user association otherwise EF will attempt to re-add the user
         };
 

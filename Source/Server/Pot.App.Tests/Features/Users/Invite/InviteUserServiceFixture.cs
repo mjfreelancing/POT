@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using Pot.App.Concerns.Auth;
+using Pot.App.Features.Otp;
+using Pot.App.Features.Otp.Models;
 using Pot.App.Features.Users.Invite;
 using Pot.App.Features.Users.Invite.EntityChecks;
 using Pot.App.Features.Users.Invite.Models;
@@ -18,12 +19,13 @@ namespace Pot.App.Tests.Features.Users.Invite;
 
 public class InviteUserServiceFixture : PotFixtureBase
 {
+    private const string ClientUrl = "https://client.example";
+
     private readonly IPersistableUserRepository _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
-    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
     private readonly ISiteRepository _siteRepositoryFake = Substitute.For<ISiteRepository>();
     private readonly IRoleRepository _roleRepositoryFake = Substitute.For<IRoleRepository>();
     private readonly IPreUpdateChecker _preUpdateCheckerFake = Substitute.For<IPreUpdateChecker>();
-    private readonly IUserPasswordHasher _passwordHasherFake = Substitute.For<IUserPasswordHasher>();
+    private readonly IOtpService _otpServiceFake = Substitute.For<IOtpService>();
     private readonly ISendEmailChannelWriter _emailWriterFake = Substitute.For<ISendEmailChannelWriter>();
 
     public class InviteUserAsync : InviteUserServiceFixture
@@ -45,12 +47,14 @@ public class InviteUserServiceFixture : PotFixtureBase
                     info.DisplayName == "new-user" &&
                     info.Email == "new-user@example.com" &&
                     info.SiteName == "Invite Site" &&
-                    info.InvitedByLabel == "Casey Caller (caller)"),
+                    info.InvitedByLabel == "Casey Caller (caller)" &&
+                    info.CredentialLink == $"{ClientUrl}/invitation/claim?token=raw-token" &&
+                    info.LinkToken == "raw-token"),
                 Arg.Any<CancellationToken>());
         }
 
         [Fact]
-        public async Task Should_Pass_The_New_User_Through_The_Session_Ending_Password_Writer()
+        public async Task Should_Create_A_Pending_User_With_No_Password()
         {
             ArrangeCallerAndSite();
 
@@ -58,15 +62,32 @@ public class InviteUserServiceFixture : PotFixtureBase
 
             result.IsSuccess.ShouldBeTrue();
 
-            await _sessionEndingPasswordWriterFake
-                .Received(1)
-                .EndSessionsAndMoveVersionAsync(
-                    Arg.Is<UserEntity>(user => user.Username == "new-user" && user.Status == UserStatus.Pending),
-                    Arg.Any<CancellationToken>());
-
             await _userRepositoryFake
                 .Received(1)
-                .AddAndSaveAsync(Arg.Any<UserEntity>(), Arg.Any<CancellationToken>());
+                .AddAndSaveAsync(
+                    Arg.Is<UserEntity>(user => user.Username == "new-user" &&
+                        user.Status == UserStatus.Pending &&
+                        user.PasswordHash == null),
+                    Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task Should_Issue_A_Seven_Day_Invitation_Link()
+        {
+            ArrangeCallerAndSite();
+
+            var result = await CreateService().InviteUserAsync(CreateInput(), CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+
+            await _otpServiceFake
+                .Received(1)
+                .AddOtpDataForUserAsync(
+                    OtpReason.Invitation,
+                    Arg.Is<UserEntity>(user => user.Username == "new-user"),
+                    Arg.Any<string>(),
+                    10080,
+                    Arg.Any<CancellationToken>());
         }
 
         [Fact]
@@ -102,9 +123,22 @@ public class InviteUserServiceFixture : PotFixtureBase
                 .GetRolesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                 .Returns([]);
 
-            _passwordHasherFake
-                .GetHash(Arg.Any<UserEntity>(), Arg.Any<string>())
-                .Returns("hashed");
+            _otpServiceFake
+                .AddOtpDataForUserAsync(
+                    OtpReason.Invitation,
+                    Arg.Any<UserEntity>(),
+                    Arg.Any<string>(),
+                    10080,
+                    Arg.Any<CancellationToken>())
+                .Returns(new UserOtpData
+                {
+                    TempPassword = string.Empty,
+                    TempPasswordHash = string.Empty,
+                    ReferenceCode = string.Empty,
+                    OtpCode = string.Empty,
+                    LinkToken = "raw-token",
+                    OtpExpiryMinutes = 10080
+                });
 
             return (caller, site);
         }
@@ -115,7 +149,8 @@ public class InviteUserServiceFixture : PotFixtureBase
             {
                 Username = "new-user",
                 Email = "new-user@example.com",
-                RoleIds = []
+                RoleIds = [],
+                ClientUrl = ClientUrl
             };
         }
     }
@@ -124,11 +159,10 @@ public class InviteUserServiceFixture : PotFixtureBase
     {
         return new InviteUserService(
             _userRepositoryFake,
-            _sessionEndingPasswordWriterFake,
             _siteRepositoryFake,
             _roleRepositoryFake,
             _preUpdateCheckerFake,
-            _passwordHasherFake,
+            _otpServiceFake,
             _emailWriterFake,
             Substitute.For<ILogger<InviteUserService>>());
     }

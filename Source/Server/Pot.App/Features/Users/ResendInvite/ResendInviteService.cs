@@ -2,10 +2,10 @@ using AllOverIt.Assertion;
 using AllOverIt.Logging.Extensions;
 using AllOverIt.Patterns.Result;
 using Microsoft.Extensions.Logging;
-using Pot.App.Concerns.Auth;
 using Pot.App.Errors;
 using Pot.App.Extensions;
-using Pot.App.Features.Auth;
+using Pot.App.Features.Otp;
+using Pot.App.Features.Otp.Models;
 using Pot.Data.Entities;
 using Pot.Data.Repositories.Users;
 using Pot.EmailSender;
@@ -19,32 +19,29 @@ namespace Pot.App.Features.Users.ResendInvite;
 /// </summary>
 internal sealed class ResendInviteService : IResendInviteService
 {
-    private const int InvitationPasswordLength = PasswordGenerator.DefaultLength;
+    private const int InvitationExpiryMinutes = 7 * 24 * 60;
 
     private readonly IPersistableUserRepository _userRepository;
-    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriter;
-    private readonly IUserPasswordHasher _passwordHasher;
+    private readonly IOtpService _otpService;
     private readonly ISendEmailChannelWriter _sendEmailChannelWriter;
     private readonly ILogger _logger;
 
-    public ResendInviteService(IPersistableUserRepository userRepository, ISessionEndingPasswordWriter sessionEndingPasswordWriter,
-        IUserPasswordHasher passwordHasher, ISendEmailChannelWriter sendEmailChannelWriter, ILogger<ResendInviteService> logger)
+    public ResendInviteService(IPersistableUserRepository userRepository, IOtpService otpService,
+        ISendEmailChannelWriter sendEmailChannelWriter, ILogger<ResendInviteService> logger)
     {
         _userRepository = userRepository.WhenNotNull();
-        _sessionEndingPasswordWriter = sessionEndingPasswordWriter.WhenNotNull();
-        _passwordHasher = passwordHasher.WhenNotNull();
+        _otpService = otpService.WhenNotNull();
         _sendEmailChannelWriter = sendEmailChannelWriter.WhenNotNull();
         _logger = logger.WhenNotNull();
     }
 
     /// <inheritdoc />
-    public async Task<EnrichedResult<bool>> ResendInviteAsync(Guid userRowId, CancellationToken cancellationToken)
+    public async Task<EnrichedResult<bool>> ResendInviteAsync(Guid userRowId, string clientUrl, CancellationToken cancellationToken)
     {
         _logger.LogCall(this, new { userRowId });
 
         using (_userRepository.WithTracking())
         {
-            // check if the username is already taken
             var user = await _userRepository.GetForCurrentSiteAsync(userRowId, cancellationToken);
 
             if (user is null)
@@ -57,7 +54,7 @@ internal sealed class ResendInviteService : IResendInviteService
             }
 
             // Only an outstanding invitation can be re-sent; an active user is held back so the caller is not
-            // left depending on a password nobody sent them.
+            // left depending on a link nobody sent them.
             if (user.Status != UserStatus.Pending)
             {
                 var statusError = ApiDetailErrorFactory.CreateBadRequestError(
@@ -69,23 +66,22 @@ internal sealed class ResendInviteService : IResendInviteService
                 return EnrichedResult.Fail<bool>(statusError);
             }
 
-            // Need to reset the password because we don't know the previous one (as it was sent via email)
-            var tempPassword = PasswordGenerator.Create(InvitationPasswordLength);
-            var tempPasswordHash = _passwordHasher.GetHash(user, tempPassword);
+            // A fresh link is issued and any earlier link for this invitation is invalidated, so the previous
+            // one stops working. The account's password stays unset until the link is claimed.
+            var otpData = await _otpService.AddOtpDataForUserAsync(
+                OtpReason.Invitation,
+                user,
+                Guid.NewGuid().ToString("N"),
+                InvitationExpiryMinutes,
+                cancellationToken);
 
-            user.PasswordHash = tempPasswordHash;
-
-            await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
-
-            await SendInvitationEmail(user, tempPassword, cancellationToken);
-
-            await _userRepository.SaveAsync(cancellationToken);
+            await SendInvitationEmail(user, otpData, clientUrl, cancellationToken);
 
             return EnrichedResult.Success(true);
         }
     }
 
-    private ValueTask SendInvitationEmail(UserEntity user, string tempPassword, CancellationToken cancellationToken)
+    private ValueTask SendInvitationEmail(UserEntity user, UserOtpData otpData, string clientUrl, CancellationToken cancellationToken)
     {
         // The administrator re-sending the invitation is the one named as having sent it.
         var inviter = _userRepository.GetCurrentUser(includeSite: true);
@@ -98,7 +94,8 @@ internal sealed class ResendInviteService : IResendInviteService
             SiteName = inviter.Site.Name,
             InvitedByDisplayName = inviter.DisplayName,
             InvitedByUsername = inviter.Username,
-            TempPassword = tempPassword!,
+            CredentialLink = $"{clientUrl}/invitation/claim?token={otpData.LinkToken}",
+            LinkToken = otpData.LinkToken
         };
 
         return _sendEmailChannelWriter.SubmitAsync(EmailType.Invitation, emailConfig, cancellationToken);

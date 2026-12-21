@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using Pot.App.Concerns.Auth;
+using Pot.App.Features.Otp;
+using Pot.App.Features.Otp.Models;
 using Pot.App.Features.Users.ResendInvite;
 using Pot.Data.Entities;
 using Pot.Data.Repositories.Users;
@@ -14,100 +15,14 @@ namespace Pot.App.Tests.Features.Users.ResendInvite;
 
 public class ResendInviteServiceFixture : PotFixtureBase
 {
-    public class Constructor : ResendInviteServiceFixture
-    {
-        private readonly IPersistableUserRepository _userRepositoryFake;
-        private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake;
-        private readonly IUserPasswordHasher _passwordHasherFake;
-        private readonly ISendEmailChannelWriter _sendEmailChannelWriterFake;
+    private const string ClientUrl = "https://client.example";
 
-        public Constructor()
-        {
-            _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
-            _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
-            _passwordHasherFake = Substitute.For<IUserPasswordHasher>();
-            _sendEmailChannelWriterFake = Substitute.For<ISendEmailChannelWriter>();
-        }
-
-        [Fact]
-        public void Should_Throw_When_UserRepository_Is_Null()
-        {
-            var exception = Should.Throw<ArgumentNullException>(() =>
-            {
-                var logger = Substitute.For<ILogger<ResendInviteService>>();
-
-                _ = new ResendInviteService(null!, _sessionEndingPasswordWriterFake, _passwordHasherFake, _sendEmailChannelWriterFake, logger);
-            });
-
-            exception.ParamName.ShouldBe("userRepository");
-        }
-
-        [Fact]
-        public void Should_Throw_When_PasswordHasher_Is_Null()
-        {
-            var exception = Should.Throw<ArgumentNullException>(() =>
-            {
-                var logger = Substitute.For<ILogger<ResendInviteService>>();
-
-                _ = new ResendInviteService(_userRepositoryFake, _sessionEndingPasswordWriterFake, null!, _sendEmailChannelWriterFake, logger);
-            });
-
-            exception.ParamName.ShouldBe("passwordHasher");
-        }
-
-        [Fact]
-        public void Should_Throw_When_SendEmailChannelWriter_Is_Null()
-        {
-            var exception = Should.Throw<ArgumentNullException>(() =>
-            {
-                var logger = Substitute.For<ILogger<ResendInviteService>>();
-
-                _ = new ResendInviteService(_userRepositoryFake, _sessionEndingPasswordWriterFake, _passwordHasherFake, null!, logger);
-            });
-
-            exception.ParamName.ShouldBe("sendEmailChannelWriter");
-        }
-
-        [Fact]
-        public void Should_Throw_When_SessionEndingPasswordWriter_Is_Null()
-        {
-            var exception = Should.Throw<ArgumentNullException>(() =>
-            {
-                var logger = Substitute.For<ILogger<ResendInviteService>>();
-
-                _ = new ResendInviteService(_userRepositoryFake, null!, _passwordHasherFake, _sendEmailChannelWriterFake, logger);
-            });
-
-            exception.ParamName.ShouldBe("sessionEndingPasswordWriter");
-        }
-
-        [Fact]
-        public void Should_Throw_When_Logger_Is_Null()
-        {
-            var exception = Should.Throw<ArgumentNullException>(() =>
-            {
-                _ = new ResendInviteService(_userRepositoryFake, _sessionEndingPasswordWriterFake, _passwordHasherFake, _sendEmailChannelWriterFake, null!);
-            });
-
-            exception.ParamName.ShouldBe("logger");
-        }
-    }
+    private readonly IPersistableUserRepository _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
+    private readonly IOtpService _otpServiceFake = Substitute.For<IOtpService>();
+    private readonly ISendEmailChannelWriter _emailWriterFake = Substitute.For<ISendEmailChannelWriter>();
 
     public class ResendInviteAsync : ResendInviteServiceFixture
     {
-        private readonly IPersistableUserRepository _userRepositoryFake;
-        private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriterFake;
-        private readonly IUserPasswordHasher _passwordHasherFake;
-        private readonly ISendEmailChannelWriter _sendEmailChannelWriterFake;
-
-        public ResendInviteAsync()
-        {
-            _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
-            _sessionEndingPasswordWriterFake = Substitute.For<ISessionEndingPasswordWriter>();
-            _passwordHasherFake = Substitute.For<IUserPasswordHasher>();
-            _sendEmailChannelWriterFake = Substitute.For<ISendEmailChannelWriter>();
-        }
-
         [Fact]
         public async Task Should_Fail_And_Not_Write_When_The_Target_Is_Not_In_The_Callers_Site()
         {
@@ -115,9 +30,7 @@ public class ResendInviteServiceFixture : PotFixtureBase
                 .GetForCurrentSiteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((UserEntity?)null);
 
-            var service = CreateService();
-
-            var result = await service.ResendInviteAsync(Guid.NewGuid(), CancellationToken.None);
+            var result = await CreateService().ResendInviteAsync(Guid.NewGuid(), ClientUrl, CancellationToken.None);
 
             result.IsSuccess.ShouldBeFalse();
 
@@ -134,9 +47,7 @@ public class ResendInviteServiceFixture : PotFixtureBase
                 .GetForCurrentSiteAsync(user.RowId, Arg.Any<CancellationToken>())
                 .Returns(user);
 
-            var service = CreateService();
-
-            var result = await service.ResendInviteAsync(user.RowId, CancellationToken.None);
+            var result = await CreateService().ResendInviteAsync(user.RowId, ClientUrl, CancellationToken.None);
 
             result.IsSuccess.ShouldBeFalse();
 
@@ -144,31 +55,39 @@ public class ResendInviteServiceFixture : PotFixtureBase
         }
 
         [Fact]
-        public async Task Should_Resend_The_Invitation_When_The_User_Is_Pending()
+        public async Task Should_Issue_A_Fresh_Seven_Day_Link_When_The_User_Is_Pending()
         {
             var user = ArrangePendingUser();
 
-            var service = CreateService();
-
-            var result = await service.ResendInviteAsync(user.RowId, CancellationToken.None);
+            var result = await CreateService().ResendInviteAsync(user.RowId, ClientUrl, CancellationToken.None);
 
             result.IsSuccess.ShouldBeTrue();
 
-            await _userRepositoryFake.Received(1).SaveAsync(Arg.Any<CancellationToken>());
+            await _otpServiceFake
+                .Received(1)
+                .AddOtpDataForUserAsync(
+                    OtpReason.Invitation,
+                    user,
+                    Arg.Any<string>(),
+                    10080,
+                    Arg.Any<CancellationToken>());
+
+            await _emailWriterFake.Received(1).SubmitAsync(
+                EmailType.Invitation,
+                Arg.Is<EmailInvitationInfo>(info => info.Username == "pending-user" &&
+                    info.CredentialLink == $"{ClientUrl}/invitation/claim?token=raw-token" &&
+                    info.LinkToken == "raw-token"),
+                Arg.Any<CancellationToken>());
         }
 
         [Fact]
-        public async Task Should_Pass_The_Pending_User_Through_The_Session_Ending_Password_Writer()
+        public async Task Should_Not_Write_The_Users_Password_When_Re_Sending()
         {
             var user = ArrangePendingUser();
 
-            var result = await CreateService().ResendInviteAsync(user.RowId, CancellationToken.None);
+            await CreateService().ResendInviteAsync(user.RowId, ClientUrl, CancellationToken.None);
 
-            result.IsSuccess.ShouldBeTrue();
-
-            await _sessionEndingPasswordWriterFake
-                .Received(1)
-                .EndSessionsAndMoveVersionAsync(user, Arg.Any<CancellationToken>());
+            user.PasswordHash.ShouldBeNull();
         }
 
         [Fact]
@@ -176,11 +95,9 @@ public class ResendInviteServiceFixture : PotFixtureBase
         {
             var user = ArrangePendingUser();
 
-            var service = CreateService();
+            await CreateService().ResendInviteAsync(user.RowId, ClientUrl, CancellationToken.None);
 
-            await service.ResendInviteAsync(user.RowId, CancellationToken.None);
-
-            await _sendEmailChannelWriterFake.Received(1).SubmitAsync(
+            await _emailWriterFake.Received(1).SubmitAsync(
                 EmailType.Invitation,
                 Arg.Is<EmailInvitationInfo>(info => info.Username == "pending-user" &&
                     info.DisplayName == "Pending User" &&
@@ -197,25 +114,41 @@ public class ResendInviteServiceFixture : PotFixtureBase
             var caller = EntityFactory.CreateUser(site, "caller", "caller@example.com", "Casey Caller");
             var user = EntityFactory.CreateUser(site, "pending-user", "pending@example.com", "Pending User");
             user.Status = UserStatus.Pending;
+            user.PasswordHash = null;
 
             _userRepositoryFake.GetCurrentUser(includeSite: true).Returns(caller);
-
-            _passwordHasherFake
-                .GetHash(user, Arg.Any<string>())
-                .Returns("hashed");
 
             _userRepositoryFake
                 .GetForCurrentSiteAsync(user.RowId, Arg.Any<CancellationToken>())
                 .Returns(user);
+
+            _otpServiceFake
+                .AddOtpDataForUserAsync(
+                    OtpReason.Invitation,
+                    user,
+                    Arg.Any<string>(),
+                    10080,
+                    Arg.Any<CancellationToken>())
+                .Returns(new UserOtpData
+                {
+                    TempPassword = string.Empty,
+                    TempPasswordHash = string.Empty,
+                    ReferenceCode = string.Empty,
+                    OtpCode = string.Empty,
+                    LinkToken = "raw-token",
+                    OtpExpiryMinutes = 10080
+                });
 
             return user;
         }
 
         private ResendInviteService CreateService()
         {
-            var logger = Substitute.For<ILogger<ResendInviteService>>();
-
-            return new ResendInviteService(_userRepositoryFake, _sessionEndingPasswordWriterFake, _passwordHasherFake, _sendEmailChannelWriterFake, logger);
+            return new ResendInviteService(
+                _userRepositoryFake,
+                _otpServiceFake,
+                _emailWriterFake,
+                Substitute.For<ILogger<ResendInviteService>>());
         }
     }
 }

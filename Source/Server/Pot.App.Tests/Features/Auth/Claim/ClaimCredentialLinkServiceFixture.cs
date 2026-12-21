@@ -186,6 +186,41 @@ public class ClaimCredentialLinkServiceFixture : PotFixtureBase
             result.IsSuccess.ShouldBeTrue();
             result.Value!.Status.ShouldBe(OutputStatus.Invalid);
         }
+
+        [Fact]
+        public async Task Should_Set_The_Password_Enable_And_Request_A_Sign_In_When_An_Invitation_Link_Is_Claimed()
+        {
+            var otp = CreateOtp(OtpStatus.Active, OtpReason.Invitation);
+            var user = EntityFactory.CreateUser(EntityFactory.CreateSite(), Username, RequesterEmail, "Signup User");
+            user.Status = UserStatus.Pending;
+            user.PasswordHash = null;
+
+            ArrangeTokenLookup([otp]);
+            ArrangePasswordHash(Password, "stored-hash");
+
+            _userRepositoryFake
+                .GetByUsernameAsync(Username, Arg.Any<CancellationToken>())
+                .Returns(user);
+
+            var result = await CreateService().ClaimAsync(CreateInput([]), CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value!.Status.ShouldBe(OutputStatus.Success);
+            result.Value.Username.ShouldBe(Username);
+            result.Value.SignsIn.ShouldBeTrue();
+
+            user.PasswordHash.ShouldBe("stored-hash");
+            user.Status.ShouldBe(UserStatus.Enabled);
+            otp.Status.ShouldBe(OtpStatus.Used);
+
+            await _sessionEndingPasswordWriterFake
+                .Received(1)
+                .EndSessionsAndMoveVersionAsync(user, Arg.Any<CancellationToken>());
+
+            await _emailWriterFake
+                .Received(1)
+                .SubmitAsync(EmailType.PasswordSet, Arg.Any<EmailConfigBase>(), Arg.Any<CancellationToken>());
+        }
     }
 
     private ClaimCredentialLinkService CreateService()

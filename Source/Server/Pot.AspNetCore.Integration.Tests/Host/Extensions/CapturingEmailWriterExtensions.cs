@@ -9,16 +9,16 @@ namespace Pot.AspNetCore.Integration.Tests.Host.Extensions;
 public static class CapturingEmailWriterExtensions
 {
     /// <summary>
-    /// Reads the temporary password from the invitation sent to an address.
+    /// Reads the single-use link token from the invitation sent to an address.
     /// </summary>
     /// <param name="emails">The captured messages.</param>
     /// <param name="recipient">The address the invitation was sent to.</param>
-    /// <returns>The temporary password the invitation carries.</returns>
+    /// <returns>The raw link token the invitation carries.</returns>
     /// <remarks>
     /// A missing message is reported with what was captured instead, so a provisioning problem reads as itself
     /// rather than as a null reference inside the test that follows.
     /// </remarks>
-    public static string GetInvitationPassword(this CapturingEmailWriter emails, string recipient)
+    public static string GetInvitationLink(this CapturingEmailWriter emails, string recipient)
     {
         _ = emails.WhenNotNull();
         ArgumentException.ThrowIfNullOrWhiteSpace(recipient);
@@ -33,7 +33,7 @@ public static class CapturingEmailWriterExtensions
                 $"No invitation was captured for '{recipient}'. Captured: {(captured.Length == 0 ? "nothing" : captured)}.");
         }
 
-        return ((EmailInvitationInfo)invitation.Content).TempPassword;
+        return ((EmailInvitationInfo)invitation.Content).LinkToken;
     }
 
     /// <summary>

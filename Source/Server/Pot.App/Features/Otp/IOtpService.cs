@@ -56,4 +56,15 @@ public interface IOtpService : IPotScopedDependency
     /// <returns>The generated codes, expiry, and temporary password for the request.</returns>
     // Used for anything other than new signup, such as password reset (since there's an existing user)
     Task<UserOtpData> AddOtpDataForUserAsync(OtpReason reason, UserEntity user, string correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Creates and persists OTP data for an existing user with an explicit lifetime, as used by invitations.
+    /// </summary>
+    /// <param name="reason">The OTP reason the request is being created for.</param>
+    /// <param name="user">The existing user the request belongs to.</param>
+    /// <param name="correlationId">The correlation identifier recorded against the created request.</param>
+    /// <param name="expiryMinutes">The number of minutes before the request expires.</param>
+    /// <param name="cancellationToken">The token used to cancel the operation.</param>
+    /// <returns>The generated codes, expiry, link token, and temporary password for the request.</returns>
+    Task<UserOtpData> AddOtpDataForUserAsync(OtpReason reason, UserEntity user, string correlationId, int expiryMinutes, CancellationToken cancellationToken);
 }

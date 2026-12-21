@@ -4,13 +4,14 @@ namespace Pot.AspNetCore.Features.Users.Invite;
 
 internal static class RequestMapping
 {
-    public static Input MapToInput(this Request request)
+    public static Input MapToInput(this Request request, string clientUrl)
     {
         return new Input
         {
             Username = request.Username.Trim(),
             Email = request.Email.Trim(),
-            RoleIds = request.RoleIds
+            RoleIds = request.RoleIds,
+            ClientUrl = clientUrl
         };
     }
 }

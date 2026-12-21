@@ -22,8 +22,13 @@ public sealed class EmailInvitationInfo : EmailConfigBase
     [EmailFormat(EmailFormatType.None)]
     public required string InvitedByUsername { get; init; }
 
+    /// <summary>Gets the single-use link that accepts the invitation.</summary>
     [EmailFormat(EmailFormatType.Both)]
-    public required string TempPassword { get; init; }
+    public required string CredentialLink { get; init; }
+
+    /// <summary>Gets the raw link token, kept out of the rendered message so it appears only inside the link.</summary>
+    [EmailFormat(EmailFormatType.None)]
+    public required string LinkToken { get; init; }
 
     /// <inheritdoc />
     [EmailFormat(EmailFormatType.None)]

@@ -45,17 +45,18 @@ public class MessageCaptureFixture : IntegrationAuthFixtureBase
         var invitation = captured.Content.ShouldBeOfType<EmailInvitationInfo>();
 
         invitation.Username.ShouldBe(username);
-        invitation.TempPassword.ShouldNotBeNullOrWhiteSpace();
+        invitation.LinkToken.ShouldNotBeNullOrWhiteSpace();
+        invitation.CredentialLink.ShouldContain(invitation.LinkToken);
     }
 
     [Fact]
-    public async Task Should_Yield_An_Invitations_Password_Through_One_Helper()
+    public async Task Should_Yield_An_Invitations_Link_Through_One_Helper()
     {
-        var caller = await CreateAdminUserAsync("message-password-caller", "Message Password Caller");
+        var caller = await CreateAdminUserAsync("message-link-caller", "Message Link Caller");
 
         using var client = await CreateAuthenticatedClientAsync(caller);
 
-        var username = $"message-password-{Guid.NewGuid():N}";
+        var username = $"message-link-{Guid.NewGuid():N}";
         var email = $"{username}@example.com";
 
         using (var response = await SendInviteAsync(client, username, email))
@@ -63,14 +64,14 @@ public class MessageCaptureFixture : IntegrationAuthFixtureBase
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
-        var password = Emails.GetInvitationPassword(email);
+        var linkToken = Emails.GetInvitationLink(email);
 
-        password.ShouldNotBeNullOrWhiteSpace();
+        linkToken.ShouldNotBeNullOrWhiteSpace();
 
         // The helper is the only reader: it returns the secret the message carries, not a copy of its wording.
         Emails.Latest(EmailType.Invitation, email)!
             .Content.ShouldBeOfType<EmailInvitationInfo>()
-            .TempPassword.ShouldBe(password);
+            .LinkToken.ShouldBe(linkToken);
     }
 
     [Fact]

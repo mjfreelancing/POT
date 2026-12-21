@@ -17,10 +17,9 @@ namespace Pot.AspNetCore.Integration.Tests.Scenarios;
 /// status, so the flows a person uses are the flows being exercised.
 /// </summary>
 /// <remarks>
-/// Two secrets are needed along the way and neither is guessable: the sign-up link token and the invitation
-/// password. Both are read from the messages the application sent, through the helpers that exist for exactly
-/// that purpose. The sign-up link is claimed with a password the scenario chooses, which becomes the owner's
-/// credential.
+/// Two secrets are needed along the way and neither is guessable: the sign-up link token and the invitation link
+/// token. Both are read from the messages the application sent, through the helpers that exist for exactly that
+/// purpose. Each link is claimed with a password the scenario chooses, which becomes the account's credential.
 /// </remarks>
 internal sealed class ScenarioProvisioner
 {
@@ -53,6 +52,7 @@ internal sealed class ScenarioProvisioner
     private const string ListApprovalsStep = "list the pending approvals";
     private const string SignInStep = "sign in";
     private const string InviteStep = "invite a member";
+    private const string ClaimInvitationStep = "claim the invitation";
     private const string DisableStep = "disable a member";
     private const string DirectWriteStep = "write the declared state";
 
@@ -182,11 +182,12 @@ internal sealed class ScenarioProvisioner
 
             await InviteAsync(ownerClient, member, username, email, roles, cancellationToken);
 
-            var password = _host.Emails.GetInvitationPassword(email);
+            var linkToken = _host.Emails.GetInvitationLink(email);
             var userRowId = await ReadUserRowIdAsync(username, cancellationToken);
-            var memberUser = new ScenarioUser(userRowId, username, password);
 
-            await ActivateInvitationAsync(memberUser, cancellationToken);
+            await ClaimInvitationAsync(linkToken, cancellationToken);
+
+            var memberUser = new ScenarioUser(userRowId, username, ClaimPassword);
 
             if (member.Disabled)
             {
@@ -220,10 +221,19 @@ internal sealed class ScenarioProvisioner
         await EnsureSucceededAsync(InviteStep, username, response, cancellationToken);
     }
 
-    private async Task ActivateInvitationAsync(ScenarioUser user, CancellationToken cancellationToken)
+    private async Task ClaimInvitationAsync(string linkToken, CancellationToken cancellationToken)
     {
-        // An invited account becomes enabled on its first sign-in, which is the state the product leaves it in.
-        using var client = await SignInAsync(user, cancellationToken);
+        using var client = _host.CreateAnonymousClient();
+
+        var request = new
+        {
+            Token = linkToken,
+            Password = ClaimPassword
+        };
+
+        using var response = await client.PostAsJsonAsync(ClaimPath, request, cancellationToken);
+
+        await EnsureSucceededAsync(ClaimInvitationStep, linkToken, response, cancellationToken);
     }
 
     private async Task DisableAsync(HttpClient ownerClient, string username, CancellationToken cancellationToken)

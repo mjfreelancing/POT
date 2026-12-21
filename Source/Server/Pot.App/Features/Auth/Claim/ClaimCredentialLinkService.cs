@@ -151,8 +151,50 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
             return CompletePasswordResetAsync(mostRecentOtp, input, cancellationToken);
         }
 
-        // Invitation links are claimed by their own flow.
+        if (mostRecentOtp.Reason == OtpReason.Invitation)
+        {
+            return CompleteInvitationAsync(mostRecentOtp, input, cancellationToken);
+        }
+
         return Task.FromResult(InvalidOutput);
+    }
+
+    private async Task<EnrichedResult<Output>> CompleteInvitationAsync(OneTimePasswordEntity mostRecentOtp, Input input,
+        CancellationToken cancellationToken)
+    {
+        // Cross-tenant by design: the invited account is resolved by the username carried by its link.
+        var user = await _userRepository.GetByUsernameAsync(mostRecentOtp.Username, cancellationToken);
+
+        if (user is null)
+        {
+            _logger.LogInformation("No user found for the invitation link's username '{Username}'", mostRecentOtp.Username);
+            return InvalidOutput;
+        }
+
+        user.PasswordHash = _passwordHasher.GetHash(user, input.Password);
+        user.Status = UserStatus.Enabled;
+
+        await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
+
+        mostRecentOtp.Status = OtpStatus.Used;
+        mostRecentOtp.VerifiedUtc = _timeProvider.GetUtcDateTimeNow();
+
+        await _otpRepository.SaveAsync(cancellationToken);
+
+        await SendPasswordSetConfirmationAsync(
+            user.Username,
+            user.Email,
+            user.DisplayName,
+            "You can now sign in with your new password.",
+            cancellationToken);
+
+        return EnrichedResult.Success(new Output
+        {
+            Status = OutputStatus.Success,
+            Message = "Success",
+            Username = user.Username,
+            SignsIn = true
+        });
     }
 
     private async Task<EnrichedResult<Output>> CompletePasswordResetAsync(OneTimePasswordEntity mostRecentOtp, Input input,

@@ -2,10 +2,10 @@ using AllOverIt.Assertion;
 using AllOverIt.Logging.Extensions;
 using AllOverIt.Patterns.Result;
 using Microsoft.Extensions.Logging;
-using Pot.App.Concerns.Auth;
 using Pot.App.Errors;
 using Pot.App.Extensions;
-using Pot.App.Features.Auth;
+using Pot.App.Features.Otp;
+using Pot.App.Features.Otp.Models;
 using Pot.App.Features.Users.Invite.EntityChecks;
 using Pot.App.Features.Users.Invite.Models;
 using Pot.Data.Entities;
@@ -23,27 +23,25 @@ namespace Pot.App.Features.Users.Invite;
 /// </summary>
 internal sealed class InviteUserService : IInviteUserService
 {
-    private const int InvitationPasswordLength = PasswordGenerator.DefaultLength;
+    private const int InvitationExpiryMinutes = 7 * 24 * 60;
 
     private readonly IPersistableUserRepository _userRepository;
-    private readonly ISessionEndingPasswordWriter _sessionEndingPasswordWriter;
     private readonly ISiteRepository _siteRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IPreUpdateChecker _preUpdateChecker;
-    private readonly IUserPasswordHasher _passwordHasher;
+    private readonly IOtpService _otpService;
     private readonly ISendEmailChannelWriter _sendEmailChannelWriter;
     private readonly ILogger _logger;
 
-    public InviteUserService(IPersistableUserRepository userRepository, ISessionEndingPasswordWriter sessionEndingPasswordWriter,
-        ISiteRepository siteRepository, IRoleRepository roleRepository, IPreUpdateChecker preUpdateChecker,
-        IUserPasswordHasher passwordHasher, ISendEmailChannelWriter sendEmailChannelWriter, ILogger<InviteUserService> logger)
+    public InviteUserService(IPersistableUserRepository userRepository, ISiteRepository siteRepository, IRoleRepository roleRepository,
+        IPreUpdateChecker preUpdateChecker, IOtpService otpService, ISendEmailChannelWriter sendEmailChannelWriter,
+        ILogger<InviteUserService> logger)
     {
         _userRepository = userRepository.WhenNotNull();
-        _sessionEndingPasswordWriter = sessionEndingPasswordWriter.WhenNotNull();
         _siteRepository = siteRepository.WhenNotNull();
         _roleRepository = roleRepository.WhenNotNull();
         _preUpdateChecker = preUpdateChecker.WhenNotNull();
-        _passwordHasher = passwordHasher.WhenNotNull();
+        _otpService = otpService.WhenNotNull();
         _sendEmailChannelWriter = sendEmailChannelWriter.WhenNotNull();
         _logger = logger.WhenNotNull();
     }
@@ -82,31 +80,35 @@ internal sealed class InviteUserService : IInviteUserService
 
             var currentSite = _siteRepository.GetCurrentSite();
             var roles = await _roleRepository.GetRolesAsync(input.RoleIds, cancellationToken);
-            var tempPassword = PasswordGenerator.Create(InvitationPasswordLength);
-            var tempPasswordHash = _passwordHasher.GetHash(user, tempPassword);
 
+            // The account has no password until the person claims the invitation link.
             user = new UserEntity
             {
                 Username = input.Username,
                 Email = input.Email,
                 DisplayName = input.Username,
                 Status = UserStatus.Pending,
-                PasswordHash = tempPasswordHash,
+                PasswordHash = null,
                 Roles = roles,
                 Site = currentSite
             };
 
-            await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
-
             await _userRepository.AddAndSaveAsync(user, cancellationToken);
 
-            await SendInvitationEmail(user, tempPassword, cancellationToken);
+            var otpData = await _otpService.AddOtpDataForUserAsync(
+                OtpReason.Invitation,
+                user,
+                Guid.NewGuid().ToString("N"),
+                InvitationExpiryMinutes,
+                cancellationToken);
+
+            await SendInvitationEmail(user, otpData, input.ClientUrl, cancellationToken);
 
             return EnrichedResult.Success(true);
         }
     }
 
-    private ValueTask SendInvitationEmail(UserEntity user, string tempPassword, CancellationToken cancellationToken)
+    private ValueTask SendInvitationEmail(UserEntity user, UserOtpData otpData, string clientUrl, CancellationToken cancellationToken)
     {
         var inviter = _userRepository.GetCurrentUser(includeSite: false);
 
@@ -118,7 +120,8 @@ internal sealed class InviteUserService : IInviteUserService
             SiteName = user.Site.Name,
             InvitedByDisplayName = inviter.DisplayName,
             InvitedByUsername = inviter.Username,
-            TempPassword = tempPassword!,
+            CredentialLink = $"{clientUrl}/invitation/claim?token={otpData.LinkToken}",
+            LinkToken = otpData.LinkToken
         };
 
         return _sendEmailChannelWriter.SubmitAsync(EmailType.Invitation, emailConfig, cancellationToken);
