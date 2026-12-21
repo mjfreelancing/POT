@@ -677,14 +677,14 @@
         }
       }
     },
-    "/api/auth/signup/complete": {
+    "/api/auth/claim": {
       "post": {
         "tags": [
           "Auth Api"
         ],
-        "summary": "Complete a signup request",
-        "description": "Complete a signup request",
-        "operationId": "SignupComplete",
+        "summary": "Claim a credential link",
+        "description": "Claim a single-use credential link and set the account password",
+        "operationId": "Claim",
         "parameters": [
           {
             "name": "X-Correlation-Id",
@@ -701,7 +701,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Auth_Signup_Complete_Request"
+                "$ref": "#/components/schemas/Auth_Claim_Request"
               }
             }
           },
@@ -760,7 +760,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Auth_Signup_Complete_Response"
+                  "$ref": "#/components/schemas/Auth_Claim_Response"
                 }
               }
             }
@@ -7432,6 +7432,51 @@
         }
       },
       "ApprovalStatus": { },
+      "Auth_Claim_Request": {
+        "required": [
+          "token",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The single-use link token"
+          },
+          "password": {
+            "type": "string",
+            "description": "The password the person chooses"
+          }
+        },
+        "description": "Carries the single-use link token and the password the person chooses."
+      },
+      "Auth_Claim_Response": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Gets the outcome of the claim."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Gets an explanation of the claim outcome, when provided."
+          },
+          "retryMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Gets the number of minutes to wait before retrying, when applicable.",
+            "format": "int32"
+          }
+        },
+        "description": "Describes the result of claiming a credential link."
+      },
       "Auth_Login_Request": {
         "required": [
           "username",
@@ -7560,56 +7605,6 @@
         },
         "description": "Describes the result of refreshing a user's authentication tokens."
       },
-      "Auth_Signup_Complete_Request": {
-        "required": [
-          "username",
-          "referenceCode",
-          "verificationCode"
-        ],
-        "type": "object",
-        "properties": {
-          "username": {
-            "type": "string",
-            "description": "The user's username"
-          },
-          "referenceCode": {
-            "type": "string",
-            "description": "The reference code to pair with the OTP verification code"
-          },
-          "verificationCode": {
-            "type": "string",
-            "description": "The OTP verficaition code"
-          }
-        },
-        "description": "Carries the username, reference code and verification code needed to complete user registration."
-      },
-      "Auth_Signup_Complete_Response": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "description": "Gets the outcome of the registration attempt."
-          },
-          "message": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Gets an explanation of the registration outcome, when provided."
-          },
-          "retryMinutes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Gets the number of minutes to wait before retrying, when applicable.",
-            "format": "int32"
-          }
-        },
-        "description": "Describes the result of completing user registration."
-      },
       "Auth_Signup_Send_Request": {
         "required": [
           "username",
@@ -7641,13 +7636,6 @@
               "string"
             ],
             "description": "Gets an explanation of the registration outcome, when provided."
-          },
-          "referenceCode": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Gets the reference code used to complete registration."
           }
         },
         "description": "Describes the result of starting a user registration request."

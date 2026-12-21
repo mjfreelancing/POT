@@ -85,6 +85,7 @@ public class RequestPasswordResetServiceFixture : PotFixtureBase
                 TempPasswordHash = "hash",
                 ReferenceCode = ReferenceCode,
                 OtpCode = "123456",
+                LinkToken = "raw-token",
                 OtpExpiryMinutes = 15
             };
 

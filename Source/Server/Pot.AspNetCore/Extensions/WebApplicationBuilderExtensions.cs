@@ -13,6 +13,7 @@ using Pot.App.Extensions;
 using Pot.AspNetCore.Concerns.Auth;
 using Pot.AspNetCore.Concerns.Auth.Configuration;
 using Pot.AspNetCore.Concerns.Auth.Models;
+using Pot.AspNetCore.Concerns.Client.Configuration;
 using Pot.AspNetCore.Concerns.Converters.JsonSerialization;
 using Pot.AspNetCore.Concerns.Cors.Configuration;
 using Pot.AspNetCore.Concerns.Email.Configuration;
@@ -80,6 +81,7 @@ internal static class WebApplicationBuilderExtensions
         ConfigureJwtOptions(services);
         ConfigureAuthenticationOptions(services);
         ConfigurePlatformAdminOptions(services);
+        ConfigureClientOptions(services);
         ConfigureAuthorization(services);
 
         services
@@ -119,6 +121,15 @@ internal static class WebApplicationBuilderExtensions
         services.ConfigureOptions<PlatformAdminOptionsSetup>();
         services.AddOptions<PlatformAdminOptions>().ValidateOnStart();
         services.AddSingletonFromOptions<PlatformAdminOptions>();    // Allow for injection of PlatformAdminOptions instead of IOptions<PlatformAdminOptions>
+    }
+
+    private static void ConfigureClientOptions(IServiceCollection services)
+    {
+        // Binds configuration from the "Client" section onto a ClientOptions instance, so credential
+        // links can be built against the public client address.
+        services.ConfigureOptions<ClientOptionsSetup>();
+        services.AddOptions<ClientOptions>().ValidateOnStart();
+        services.AddSingletonFromOptions<ClientOptions>();
     }
 
     private static void ConfigureAuthorization(IServiceCollection services)

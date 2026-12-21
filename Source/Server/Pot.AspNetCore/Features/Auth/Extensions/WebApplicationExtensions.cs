@@ -22,7 +22,7 @@ internal static class WebApplicationExtensions
                 .PasswordResetSend()
                 .PasswordResetVerify()
                 .SignupSend()
-                .SignupComplete();
+                .Claim();
         }
 
         return app;

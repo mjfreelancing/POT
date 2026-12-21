@@ -9,10 +9,9 @@ public sealed class Response
 {
     /// <summary>Gets the outcome of the registration request.</summary>
     public string Status { get; init; }
+
     /// <summary>Gets an explanation of the registration outcome, when provided.</summary>
     public string? Message { get; init; }
-    /// <summary>Gets the reference code used to complete registration.</summary>
-    public string? ReferenceCode { get; init; }
 
     /// <summary>Creates a response from the registration-start result.</summary>
     /// <param name="output">The result returned by the registration operation.</param>
@@ -27,6 +26,5 @@ public sealed class Response
 
         Status = output.Status.Name;
         Message = output.Message;
-        ReferenceCode = output.ReferenceCode;
     }
 }

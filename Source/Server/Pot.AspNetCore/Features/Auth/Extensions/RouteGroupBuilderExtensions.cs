@@ -92,16 +92,16 @@ internal static class RouteGroupBuilderExtensions
         return routeGroupBuilder;
     }
 
-    public static RouteGroupBuilder SignupComplete(this RouteGroupBuilder routeGroupBuilder)
+    public static RouteGroupBuilder Claim(this RouteGroupBuilder routeGroupBuilder)
     {
-        // Signup happens before the user exists.
+        // A credential link is claimed while the person is signed out.
         routeGroupBuilder
-            .MapPost(AuthEndpoints.SignupComplete, Signup.Complete.Handler.Invoke)
+            .MapPost(AuthEndpoints.Claim, Pot.AspNetCore.Features.Auth.Claim.Handler.Invoke)
             .AllowAnonymous()
-            .WithName(nameof(SignupComplete))
-            .WithSummary("Complete a signup request")
-            .WithDescription("Complete a signup request")
-            .Produces<Signup.Complete.Response>(StatusCodes.Status200OK)
+            .WithName(nameof(Claim))
+            .WithSummary("Claim a credential link")
+            .WithDescription("Claim a single-use credential link and set the account password")
+            .Produces<Claim.Response>(StatusCodes.Status200OK)
             .ProducesRequestBodyProblems();
 
         return routeGroupBuilder;

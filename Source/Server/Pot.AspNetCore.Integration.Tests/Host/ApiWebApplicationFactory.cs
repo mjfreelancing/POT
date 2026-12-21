@@ -112,6 +112,7 @@ public abstract class ApiWebApplicationFactory : WebApplicationFactory<Program>
             configurationBuilder.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Cors:AllowedOrigins"] = "http://localhost:3000,https://www.localhost:3000",
+                ["Client:PublicUrl"] = "http://localhost:3000",
                 ["Database:Name"] = TestDatabase,
                 ["Database:Host"] = _dbHost,
                 ["Database:Username"] = TestUsername,

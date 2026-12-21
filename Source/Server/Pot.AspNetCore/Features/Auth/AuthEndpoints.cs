@@ -11,6 +11,6 @@ internal static class AuthEndpoints
     public const string PasswordResetSend = "/password-reset/send";
     public const string PasswordResetVerify = "/password-reset/verify";
     public const string SignupSend = "/signup/send";
-    public const string SignupComplete = "/signup/complete";
+    public const string Claim = "/claim";
 }
 

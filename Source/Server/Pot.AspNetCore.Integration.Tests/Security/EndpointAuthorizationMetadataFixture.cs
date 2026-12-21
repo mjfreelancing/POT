@@ -40,7 +40,7 @@ public partial class EndpointAuthorizationMetadataFixture : IntegrationFixtureBa
         ("POST", "/api/auth/password-reset/send"),
         ("POST", "/api/auth/password-reset/verify"),
         ("POST", "/api/auth/signup/send"),
-        ("POST", "/api/auth/signup/complete")
+        ("POST", "/api/auth/claim")
     ];
 
     [Fact]

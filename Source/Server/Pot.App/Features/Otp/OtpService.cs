@@ -16,7 +16,7 @@ namespace Pot.App.Features.Otp;
 /// </summary>
 internal sealed class OtpService : IOtpService
 {
-    private sealed record OtpDataContext(OneTimePasswordEntity OtpEntity, string TempPassword);
+    private sealed record OtpDataContext(OneTimePasswordEntity OtpEntity, string TempPassword, string LinkToken);
 
     private const int RateLimitMinutes = 5;
     private const int RateLimitMaxCount = 3;
@@ -100,7 +100,7 @@ internal sealed class OtpService : IOtpService
             await InvalidateActiveOtpsAsync(reason, username, cancellationToken);
 
             // destructure OtpDataContext
-            var (otpEntity, tempPassword) = AddOtpData(reason, user, username, email, correlationId);
+            var (otpEntity, tempPassword, linkToken) = AddOtpData(reason, user, username, email, correlationId);
 
             await _otpRepository.SaveAsync(cancellationToken);
 
@@ -110,6 +110,7 @@ internal sealed class OtpService : IOtpService
                 TempPasswordHash = otpEntity.TempPasswordHash!,
                 ReferenceCode = otpEntity.RefCode,
                 OtpCode = otpEntity.OtpCode,
+                LinkToken = linkToken,
                 OtpExpiryMinutes = OtpExpiryMinutes
             };
         }
@@ -137,6 +138,7 @@ internal sealed class OtpService : IOtpService
 
         var referenceCode = OtpGenerator.Create();
         var verificationCode = OtpGenerator.Create();
+        var linkToken = LinkTokenGenerator.Create();
 
         var otpEntity = new OneTimePasswordEntity
         {
@@ -147,6 +149,7 @@ internal sealed class OtpService : IOtpService
             RefCode = referenceCode,
             OtpCode = verificationCode,
             TempPasswordHash = tempPasswordHash,
+            LinkTokenHash = LinkTokenGenerator.GetHash(linkToken),
             Status = OtpStatus.Active,
             CreatedUtc = currentUtc,
             ExpiryUtc = currentUtc.AddMinutes(OtpExpiryMinutes),
@@ -155,6 +158,6 @@ internal sealed class OtpService : IOtpService
 
         _otpRepository.Add(otpEntity);
 
-        return new OtpDataContext(otpEntity, tempPassword);
+        return new OtpDataContext(otpEntity, tempPassword, linkToken);
     }
 }

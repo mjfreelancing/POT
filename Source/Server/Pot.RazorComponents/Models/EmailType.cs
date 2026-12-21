@@ -10,5 +10,6 @@ public enum EmailType
     ApprovalRejected,
     BudgetReminder,
     UserDeleted,
-    SiteDeleted
+    SiteDeleted,
+    PasswordSet
 }

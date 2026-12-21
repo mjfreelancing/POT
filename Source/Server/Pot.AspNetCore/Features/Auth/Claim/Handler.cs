@@ -1,20 +1,21 @@
 using AllOverIt.Logging.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Pot.App.Errors;
-using Pot.App.Features.Auth.Signup.Complete;
+using Pot.App.Features.Auth.Claim;
 using Pot.AspNetCore.Concerns.Auth.Configuration;
 using Pot.AspNetCore.Concerns.Validation;
 using Pot.AspNetCore.Extensions;
 
-namespace Pot.AspNetCore.Features.Auth.Signup.Complete;
+namespace Pot.AspNetCore.Features.Auth.Claim;
 
 internal sealed class Handler
 {
-    public static async Task<Results<Ok<Response>, ProblemHttpResult>> Invoke(Request request, IVerifySignupService verifySignupService,
-        IProblemDetailsInspector problemDetailsInspector, PlatformAdminOptions platformAdminOptions,
-        ILogger<Handler> logger, CancellationToken cancellationToken)
+    public static async Task<Results<Ok<Response>, ProblemHttpResult>> Invoke(Request request,
+        IClaimCredentialLinkService claimCredentialLinkService, PlatformAdminOptions platformAdminOptions,
+        IProblemDetailsInspector problemDetailsInspector, ILogger<Handler> logger, CancellationToken cancellationToken)
     {
-        logger.LogCall(null, new { request.Username, request.ReferenceCode, request.VerificationCode });
+        // The token is a credential, so it is deliberately absent from the log call.
+        logger.LogCall(null);
 
         var problemDetails = problemDetailsInspector.Validate(request);
 
@@ -27,7 +28,7 @@ internal sealed class Handler
 
         var input = request.MapToInput(platformAdminOptions.GetUserRowIds());
 
-        var output = await verifySignupService.VerifySignupAsync(input, cancellationToken);
+        var output = await claimCredentialLinkService.ClaimAsync(input, cancellationToken);
 
         return output.IsSuccess
             ? Response.Ok(output.Value!)

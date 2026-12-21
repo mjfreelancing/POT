@@ -8,7 +8,7 @@
 
 // Authentication:
 // - The seven /api/auth requests below are AllowAnonymous: login, logout, refresh, password-reset
-//   send/verify, and signup send/complete. All other /api routes require a valid bearer access
+//   send/verify, signup send, and claim. All other /api routes require a valid bearer access
 //   token; a fallback policy protects routes even if they do not declare a more specific policy.
 // - This file uses Visual Studio's HTTP environment files, not VS Code REST Client variables.
 //   Choose Development or Docker in the HTTP environment selector. Put personal credentials in
@@ -128,14 +128,14 @@ Content-Type: application/json
   "email": "new-user@example.com"
 }
 
-### Complete signup (anonymous)
-POST {{ApiUrl}}/auth/signup/complete
+### Claim a credential link (anonymous)
+# Use the token from the email link, and choose a password.
+POST {{ApiUrl}}/auth/claim
 Content-Type: application/json
 
 {
-  "username": "new-user",
-  "referenceCode": "replace-with-reference-code",
-  "verificationCode": "replace-with-verification-code"
+  "token": "replace-with-link-token",
+  "password": "replace-with-your-new-password"
 }
 
 ### Get accounts (account:view)

@@ -49,8 +49,7 @@ internal sealed class RequestSignupService : IRequestSignupService
             var usernameTakenOutput = new Output
             {
                 Status = OutputStatus.UsernameTaken,
-                Message = "Username is already taken",
-                ReferenceCode = null
+                Message = "Username is already taken"
             };
 
             return EnrichedResult.Success(usernameTakenOutput);
@@ -67,8 +66,7 @@ internal sealed class RequestSignupService : IRequestSignupService
             var output = new Output
             {
                 Status = OutputStatus.Success,
-                Message = "Success",
-                ReferenceCode = otpData.ReferenceCode
+                Message = "Success"
             };
 
             return EnrichedResult.Success(output);
@@ -81,9 +79,8 @@ internal sealed class RequestSignupService : IRequestSignupService
         {
             Username = input.Username,
             Email = input.Email,
-            ReferenceCode = otpData.ReferenceCode,
-            VerificationCode = otpData.OtpCode!,
-            TempPassword = otpData.TempPassword!,
+            CredentialLink = $"{input.ClientUrl}/signup/claim?token={otpData.LinkToken}",
+            LinkToken = otpData.LinkToken,
             OtpExpiryMinutes = otpData.OtpExpiryMinutes
         };
 

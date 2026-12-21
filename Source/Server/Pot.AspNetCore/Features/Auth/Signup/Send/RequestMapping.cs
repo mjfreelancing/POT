@@ -4,13 +4,14 @@ namespace Pot.AspNetCore.Features.Auth.Signup.Send;
 
 internal static class RequestMapping
 {
-    public static Input MapToInput(this Request request, string correlationId)
+    public static Input MapToInput(this Request request, string correlationId, string clientUrl)
     {
         return new Input
         {
             Username = request.Username.Trim(),
             Email = request.Email.Trim(),
-            CorrelationId = correlationId
+            CorrelationId = correlationId,
+            ClientUrl = clientUrl
         };
     }
 }

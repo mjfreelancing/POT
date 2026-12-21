@@ -37,16 +37,16 @@ public static class CapturingEmailWriterExtensions
     }
 
     /// <summary>
-    /// Reads the temporary password from the message a sign-up sent to an address.
+    /// Reads the single-use link token from the message a sign-up sent to an address.
     /// </summary>
     /// <param name="emails">The captured messages.</param>
     /// <param name="recipient">The address the sign-up message was sent to.</param>
-    /// <returns>The temporary password the message carries.</returns>
+    /// <returns>The raw link token the sign-up link carries.</returns>
     /// <remarks>
-    /// A sign-up generates a password, stores only its hash, and sends the password itself. Without this helper a
-    /// test could complete a sign-up but never sign in as the account it created.
+    /// A sign-up stores only the hash of its link token and sends the token itself. Without this helper a test
+    /// could not claim the link and complete the sign-up.
     /// </remarks>
-    public static string GetSignUpPassword(this CapturingEmailWriter emails, string recipient)
+    public static string GetSignUpLink(this CapturingEmailWriter emails, string recipient)
     {
         _ = emails.WhenNotNull();
         ArgumentException.ThrowIfNullOrWhiteSpace(recipient);
@@ -61,7 +61,7 @@ public static class CapturingEmailWriterExtensions
                 $"No sign-up message was captured for '{recipient}'. Captured: {(captured.Length == 0 ? "nothing" : captured)}.");
         }
 
-        return ((EmailOtpInfo)signUp.Content).TempPassword;
+        return ((EmailOtpInfo)signUp.Content).LinkToken;
     }
 
     /// <summary>

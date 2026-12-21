@@ -17,10 +17,10 @@ namespace Pot.AspNetCore.Integration.Tests.Scenarios;
 /// status, so the flows a person uses are the flows being exercised.
 /// </summary>
 /// <remarks>
-/// Two secrets are needed along the way and neither is guessable: the password a sign-up generates, and the
-/// password an invitation generates. Both are read from the messages the application sent, through the helpers
-/// that exist for exactly that purpose. The one-time code a sign-up verifies is read from the store, where it is
-/// kept, because it is never the point of the test.
+/// Two secrets are needed along the way and neither is guessable: the sign-up link token and the invitation
+/// password. Both are read from the messages the application sent, through the helpers that exist for exactly
+/// that purpose. The sign-up link is claimed with a password the scenario chooses, which becomes the owner's
+/// credential.
 /// </remarks>
 internal sealed class ScenarioProvisioner
 {
@@ -42,12 +42,12 @@ internal sealed class ScenarioProvisioner
     private const string RolesPath = "/api/roles";
     private const string LoginPath = "/api/auth/login";
     private const string SignUpSendPath = "/api/auth/signup/send";
-    private const string SignUpCompletePath = "/api/auth/signup/complete";
+    private const string ClaimPath = "/api/auth/claim";
+    private const string ClaimPassword = "Password123!";
 
     private const string ValidateStep = "validate the declaration";
     private const string SignUpStep = "sign up the owner";
     private const string CompleteSignUpStep = "complete the sign up";
-    private const string ReadCodesStep = "read the one-time code";
     private const string ReadUserStep = "read the created user";
     private const string ApproveStep = "approve the owner";
     private const string ListApprovalsStep = "list the pending approvals";
@@ -110,18 +110,17 @@ internal sealed class ScenarioProvisioner
             await EnsureSucceededAsync(SignUpStep, username, response, cancellationToken);
         }
 
-        var (verificationCode, referenceCode) = await ReadSignUpCodesAsync(username, cancellationToken);
+        var linkToken = _host.Emails.GetSignUpLink(email);
 
         using (var client = _host.CreateAnonymousClient())
         {
             var request = new
             {
-                Username = username,
-                ReferenceCode = referenceCode,
-                VerificationCode = verificationCode
+                Token = linkToken,
+                Password = ClaimPassword
             };
 
-            using var response = await client.PostAsJsonAsync(SignUpCompletePath, request, cancellationToken);
+            using var response = await client.PostAsJsonAsync(ClaimPath, request, cancellationToken);
 
             await EnsureSucceededAsync(CompleteSignUpStep, username, response, cancellationToken);
         }
@@ -130,9 +129,7 @@ internal sealed class ScenarioProvisioner
 
         await ApproveOwnerAsync(userRowId, username, cancellationToken);
 
-        var password = _host.Emails.GetSignUpPassword(email);
-
-        return new ScenarioUser(userRowId, username, password);
+        return new ScenarioUser(userRowId, username, ClaimPassword);
     }
 
     private async Task ApproveOwnerAsync(Guid userRowId, string username, CancellationToken cancellationToken)
@@ -311,27 +308,6 @@ internal sealed class ScenarioProvisioner
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginResult.AccessToken);
 
         return client;
-    }
-
-    private async Task<(string VerificationCode, string ReferenceCode)> ReadSignUpCodesAsync(string username,
-        CancellationToken cancellationToken)
-    {
-        using var scope = _host.CreateDataScope();
-
-        var dbContext = scope.ServiceProvider.GetRequiredService<PotDbContext>();
-
-        var otp = await dbContext.Set<OneTimePasswordEntity>()
-            .AsNoTracking()
-            .Where(entity => entity.Username == username)
-            .OrderByDescending(entity => entity.CreatedUtc)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (otp is null)
-        {
-            throw new ScenarioProvisioningException(ReadCodesStep, $"No one-time code was issued for '{username}'.");
-        }
-
-        return (otp.OtpCode, otp.RefCode);
     }
 
     private async Task<Guid> ReadUserRowIdAsync(string username, CancellationToken cancellationToken)

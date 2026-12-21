@@ -408,6 +408,13 @@ services:
       - CORS__ALLOWEDORIGINS=${CORS_ALLOWED_ORIGINS}
 
       # ------------------------------------------------------------------
+      # CLIENT CONFIGURATION
+      # ------------------------------------------------------------------
+      # Public base address of the client, used to build the single-use credential links
+      # emailed on sign-up, password reset and invitation.
+      - CLIENT__PUBLICURL=${CLIENT_PUBLIC_URL}
+
+      # ------------------------------------------------------------------
       # PLATFORM ADMIN CONFIGURATION
       # ------------------------------------------------------------------
       # Specifies which user IDs have platform administrator privileges

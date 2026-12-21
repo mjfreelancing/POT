@@ -44,6 +44,8 @@
 
 				Set("Cors__AllowedOrigins", "https://openapi-build.invalid");
 
+				Set("Client__PublicUrl", "https://openapi-build.invalid");
+
 				Set("Database__Host", "openapi-build.invalid");
 				Set("Database__Name", "openapi-build");
 				Set("Database__Username", "openapi-build");

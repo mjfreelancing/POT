@@ -14,4 +14,5 @@ public interface IEmailSender : IPotScopedDependency
     Task SendBudgetReminderEmailAsync(EmailBudgetReminderInfo config, CancellationToken cancellationToken);
     Task SendUserDeletedEmailAsync(EmailUserDeletedInfo config, CancellationToken cancellationToken);
     Task SendSiteDeletedEmailAsync(EmailSiteDeletedInfo config, CancellationToken cancellationToken);
+    Task SendPasswordSetEmailAsync(EmailPasswordSetInfo config, CancellationToken cancellationToken);
 }

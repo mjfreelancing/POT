@@ -6,6 +6,7 @@ public sealed class UserOtpData
     public required string TempPasswordHash { get; init; }
     public required string ReferenceCode { get; init; }
     public required string OtpCode { get; init; }
+    public required string LinkToken { get; init; }
     public required int OtpExpiryMinutes { get; init; }
 
     public static readonly UserOtpData None = new()
@@ -14,6 +15,7 @@ public sealed class UserOtpData
         TempPasswordHash = string.Empty,
         ReferenceCode = string.Empty,
         OtpCode = string.Empty,
+        LinkToken = string.Empty,
         OtpExpiryMinutes = 0
     };
 }

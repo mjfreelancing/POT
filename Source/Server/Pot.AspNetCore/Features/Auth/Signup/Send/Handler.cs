@@ -2,6 +2,7 @@ using AllOverIt.Logging.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Pot.App.Errors;
 using Pot.App.Features.Auth.Signup.Request;
+using Pot.AspNetCore.Concerns.Client.Configuration;
 using Pot.AspNetCore.Concerns.Validation;
 using Pot.AspNetCore.Extensions;
 
@@ -10,7 +11,7 @@ namespace Pot.AspNetCore.Features.Auth.Signup.Send;
 internal sealed class Handler
 {
     public static async Task<Results<Ok<Response>, ProblemHttpResult>> Invoke(Request request,
-        HttpContext httpContext, IRequestSignupService requestSignupService,
+        HttpContext httpContext, IRequestSignupService requestSignupService, ClientOptions clientOptions,
         IProblemDetailsInspector problemDetailsInspector,
         ILogger<Handler> logger, CancellationToken cancellationToken)
     {
@@ -31,7 +32,7 @@ internal sealed class Handler
             correlationId = httpContext.TraceIdentifier;
         }
 
-        var input = request.MapToInput(correlationId);
+        var input = request.MapToInput(correlationId, clientOptions.GetPublicUrl());
 
         var output = await requestSignupService.RequestSignupAsync(input, cancellationToken);
 

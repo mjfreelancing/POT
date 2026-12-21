@@ -104,33 +104,31 @@ public class EmailGreetingFixture : PotFixtureBase
         // A signup has not created a user yet, so there is no display name to greet the signer by. The username is
         // the only name the request carries.
         [Fact]
-        public async Task Should_Greet_The_Signer_By_Username_In_The_Html()
+        public async Task Should_Greet_The_Signer_By_Username_And_Carry_The_Link_In_The_Html()
         {
             var html = await RenderHtmlAsync<SignupEmail>(new Dictionary<string, object?>
             {
                 ["Username"] = Username,
-                ["ReferenceCode"] = "ref-123",
-                ["VerificationCode"] = "123456",
-                ["TempPassword"] = "temp-pass",
+                ["CredentialLink"] = "https://client.example/signup/claim?token=raw-token",
                 ["OtpExpiryMinutes"] = 15
             });
 
             html.ShouldContain("Hello jsmith,");
+            html.ShouldContain("https://client.example/signup/claim?token=raw-token");
         }
 
         [Fact]
-        public void Should_Greet_The_Signer_By_Username_In_The_Plain_Text()
+        public void Should_Greet_The_Signer_By_Username_And_Carry_The_Link_In_The_Plain_Text()
         {
             var plainText = RenderPlainText(PlainTextEmailTemplateLoader.Signup, new Dictionary<string, object?>
             {
                 ["Username"] = Username,
-                ["ReferenceCode"] = "ref-123",
-                ["VerificationCode"] = "123456",
-                ["TempPassword"] = "temp-pass",
+                ["CredentialLink"] = "https://client.example/signup/claim?token=raw-token",
                 ["OtpExpiryMinutes"] = 15
             });
 
             plainText.ShouldContain("Hello jsmith,");
+            plainText.ShouldContain("https://client.example/signup/claim?token=raw-token");
         }
     }
 
