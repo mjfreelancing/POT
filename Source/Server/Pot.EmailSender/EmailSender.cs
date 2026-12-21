@@ -49,7 +49,7 @@ internal sealed class EmailSender : IEmailSender
 
     public Task SendChangePasswordEmailAsync(EmailChangePasswordInfo config, CancellationToken cancellationToken)
     {
-        _logger.LogCall(this, new { config.Username, config.ReferenceCode, config.OtpExpiryMinutes });
+        _logger.LogCall(this, new { config.Username, config.OtpExpiryMinutes });
 
         return SendEmailAsync<ChangePasswordEmail>(config, ChangePasswordSubject, PlainTextEmailTemplateLoader.ChangePassword, cancellationToken);
     }

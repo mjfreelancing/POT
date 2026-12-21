@@ -139,6 +139,53 @@ public class ClaimCredentialLinkServiceFixture : PotFixtureBase
             result.IsSuccess.ShouldBeTrue();
             result.Value!.Status.ShouldBe(OutputStatus.TooManyAttempts);
         }
+
+        [Fact]
+        public async Task Should_Set_The_Password_And_Request_A_Sign_In_When_A_Reset_Link_Is_Claimed()
+        {
+            var otp = CreateOtp(OtpStatus.Active, OtpReason.PasswordReset);
+            var user = EntityFactory.CreateUser(EntityFactory.CreateSite(), Username, RequesterEmail, "Signup User");
+
+            ArrangeTokenLookup([otp]);
+            ArrangePasswordHash(Password, "stored-hash");
+
+            _userRepositoryFake
+                .GetByUsernameAsync(Username, Arg.Any<CancellationToken>())
+                .Returns(user);
+
+            var result = await CreateService().ClaimAsync(CreateInput([]), CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value!.Status.ShouldBe(OutputStatus.Success);
+            result.Value.Username.ShouldBe(Username);
+            result.Value.SignsIn.ShouldBeTrue();
+
+            user.PasswordHash.ShouldBe("stored-hash");
+            otp.Status.ShouldBe(OtpStatus.Used);
+
+            await _sessionEndingPasswordWriterFake
+                .Received(1)
+                .EndSessionsAndMoveVersionAsync(user, Arg.Any<CancellationToken>());
+
+            await _emailWriterFake
+                .Received(1)
+                .SubmitAsync(EmailType.PasswordSet, Arg.Any<EmailConfigBase>(), Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task Should_Refuse_A_Reset_Link_For_A_User_That_No_Longer_Exists()
+        {
+            ArrangeTokenLookup([CreateOtp(OtpStatus.Active, OtpReason.PasswordReset)]);
+
+            _userRepositoryFake
+                .GetByUsernameAsync(Username, Arg.Any<CancellationToken>())
+                .Returns((UserEntity?)null);
+
+            var result = await CreateService().ClaimAsync(CreateInput([]), CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value!.Status.ShouldBe(OutputStatus.Invalid);
+        }
     }
 
     private ClaimCredentialLinkService CreateService()
@@ -191,7 +238,7 @@ public class ClaimCredentialLinkServiceFixture : PotFixtureBase
             .Returns(hash);
     }
 
-    private static OneTimePasswordEntity CreateOtp(OtpStatus status)
+    private static OneTimePasswordEntity CreateOtp(OtpStatus status, OtpReason? reason = null)
     {
         return new OneTimePasswordEntity
         {
@@ -199,7 +246,7 @@ public class ClaimCredentialLinkServiceFixture : PotFixtureBase
             CorrelationId = Guid.NewGuid().ToString("N"),
             Username = Username,
             Email = RequesterEmail,
-            Reason = OtpReason.Signup,
+            Reason = reason ?? OtpReason.Signup,
             RefCode = "123456",
             OtpCode = "654321",
             Status = status,

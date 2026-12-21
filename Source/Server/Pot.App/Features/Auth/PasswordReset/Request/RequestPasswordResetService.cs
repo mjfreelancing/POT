@@ -35,7 +35,7 @@ internal sealed class RequestPasswordResetService : IRequestPasswordResetService
     }
 
     /// <inheritdoc />
-    public async Task<string> RequestResetAsync(Input input, CancellationToken cancellationToken)
+    public async Task RequestResetAsync(Input input, CancellationToken cancellationToken)
     {
         _logger.LogCall(this, new { input.Username, input.CorrelationId });
 
@@ -50,21 +50,20 @@ internal sealed class RequestPasswordResetService : IRequestPasswordResetService
             if (user?.Email is null)
             {
                 _logger.LogInformation("No user found for username '{Username}' or no associated email", input.Username);
-                return OtpGenerator.Create();   // We don't know this user - return a random 'reference code' in case it is a bad actor
+
+                // The answer is the same whether or not the username exists, so the request confirms nothing.
+                return;
             }
 
-            // This will also invalidate any previous OTPs for this user and reason
+            // This will also invalidate any previous OTPs for this user and reason. The user's current password
+            // is deliberately left untouched until the link is claimed.
             var otpData = await _otpService.AddOtpDataForUserAsync(OtpReason.PasswordReset, user, input.CorrelationId, cancellationToken);
 
-            await SendChangePasswordEmail(user, otpData, cancellationToken);
-
-            // Always returning a success result even if there's an error - we don't want to give
-            // potential attackers any information about the validity of the username or other issue.
-            return otpData.ReferenceCode;
+            await SendChangePasswordEmail(user, otpData, input.ClientUrl, cancellationToken);
         }
     }
 
-    private ValueTask SendChangePasswordEmail(UserEntity user, UserOtpData otpData, CancellationToken cancellationToken)
+    private ValueTask SendChangePasswordEmail(UserEntity user, UserOtpData otpData, string clientUrl, CancellationToken cancellationToken)
     {
         var emailConfig = new EmailChangePasswordInfo
         {
@@ -72,9 +71,8 @@ internal sealed class RequestPasswordResetService : IRequestPasswordResetService
             DisplayName = user.DisplayName,
             Email = user.Email,
             SiteName = user.Site.Name,
-            ReferenceCode = otpData.ReferenceCode,
-            VerificationCode = otpData.OtpCode!,
-            TempPassword = otpData.TempPassword!,
+            CredentialLink = $"{clientUrl}/password-reset/claim?token={otpData.LinkToken}",
+            LinkToken = otpData.LinkToken,
             OtpExpiryMinutes = otpData.OtpExpiryMinutes,
             RequestedAt = _timeProvider.GetLocalDateTimeNow()
         };

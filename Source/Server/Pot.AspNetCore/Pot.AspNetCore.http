@@ -7,8 +7,8 @@
 //   GET /_health/ready  - readiness, including the database
 
 // Authentication:
-// - The seven /api/auth requests below are AllowAnonymous: login, logout, refresh, password-reset
-//   send/verify, signup send, and claim. All other /api routes require a valid bearer access
+// - The six /api/auth requests below are AllowAnonymous: login, logout, refresh, password-reset
+//   send, signup send, and claim. All other /api routes require a valid bearer access
 //   token; a fallback policy protects routes even if they do not declare a more specific policy.
 // - This file uses Visual Studio's HTTP environment files, not VS Code REST Client variables.
 //   Choose Development or Docker in the HTTP environment selector. Put personal credentials in
@@ -109,17 +109,7 @@ Content-Type: application/json
   "username": "{{Username}}"
 }
 
-### Verify password-reset code (anonymous)
-POST {{ApiUrl}}/auth/password-reset/verify
-Content-Type: application/json
-
-{
-  "username": "{{Username}}",
-  "referenceCode": "replace-with-reference-code",
-  "verificationCode": "replace-with-verification-code"
-}
-
-### Request signup verification (anonymous)
+### Request signup email (anonymous)
 POST {{ApiUrl}}/auth/signup/send
 Content-Type: application/json
 

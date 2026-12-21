@@ -25,17 +25,7 @@ public class RequestPasswordResetServiceFixture : PotFixtureBase
     public class RequestResetAsync : RequestPasswordResetServiceFixture
     {
         [Fact]
-        public async Task Should_Return_The_Reference_Code_Of_The_Email()
-        {
-            ArrangeUser();
-
-            var result = await CreateService().RequestResetAsync(CreateInput(), CancellationToken.None);
-
-            result.ShouldBe(ReferenceCode);
-        }
-
-        [Fact]
-        public async Task Should_Name_The_Account_And_Its_Site_In_The_Email()
+        public async Task Should_Send_A_Reset_Email_With_A_Link_And_No_Password()
         {
             ArrangeUser();
 
@@ -50,11 +40,20 @@ public class RequestPasswordResetServiceFixture : PotFixtureBase
                     info.AccountLabel == "Jane Smith (jsmith)" &&
                     info.SiteName == "Reset Site" &&
                     info.RequestedAtLabel == "Wed, 21 Oct 2026, 2:30 PM" &&
-                    info.ReferenceCode == ReferenceCode &&
-                    info.VerificationCode == "123456" &&
-                    info.TempPassword == "Temp-Password-1" &&
+                    info.CredentialLink == $"{ClientUrl}/password-reset/claim?token=raw-token" &&
+                    info.LinkToken == "raw-token" &&
                     info.OtpExpiryMinutes == 15),
                 Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task Should_Leave_The_Current_Password_Untouched_When_Requesting_A_Reset()
+        {
+            var user = ArrangeUser();
+
+            await CreateService().RequestResetAsync(CreateInput(), CancellationToken.None);
+
+            user.PasswordHash.ShouldBe("existing-hash");
         }
 
         [Fact]
@@ -70,10 +69,11 @@ public class RequestPasswordResetServiceFixture : PotFixtureBase
                 Arg.Any<EmailType>(), Arg.Any<EmailConfigBase>(), Arg.Any<CancellationToken>());
         }
 
-        private void ArrangeUser()
+        private UserEntity ArrangeUser()
         {
             var site = EntityFactory.CreateSite(name: "Reset Site");
             var user = EntityFactory.CreateUser(site, "jsmith", "jane@example.com", "Jane Smith");
+            user.PasswordHash = "existing-hash";
 
             _userRepositoryFake
                 .GetByUsernameWithSiteAsync("jsmith", Arg.Any<CancellationToken>())
@@ -81,10 +81,10 @@ public class RequestPasswordResetServiceFixture : PotFixtureBase
 
             var otpData = new UserOtpData
             {
-                TempPassword = "Temp-Password-1",
-                TempPasswordHash = "hash",
-                ReferenceCode = ReferenceCode,
-                OtpCode = "123456",
+                TempPassword = string.Empty,
+                TempPasswordHash = string.Empty,
+                ReferenceCode = string.Empty,
+                OtpCode = string.Empty,
                 LinkToken = "raw-token",
                 OtpExpiryMinutes = 15
             };
@@ -94,6 +94,8 @@ public class RequestPasswordResetServiceFixture : PotFixtureBase
                 .Returns(otpData);
 
             _timeProviderFake.GetLocalDateTimeNow().Returns(RequestedAt);
+
+            return user;
         }
 
         private static Input CreateInput()
@@ -101,12 +103,13 @@ public class RequestPasswordResetServiceFixture : PotFixtureBase
             return new Input
             {
                 Username = "jsmith",
-                CorrelationId = "correlation-id"
+                CorrelationId = "correlation-id",
+                ClientUrl = ClientUrl
             };
         }
     }
 
-    private const string ReferenceCode = "REF123";
+    private const string ClientUrl = "https://client.example";
 
     private static readonly DateTime RequestedAt = new(2026, 10, 21, 14, 30, 0, DateTimeKind.Local);
 

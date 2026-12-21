@@ -2,6 +2,7 @@ using AllOverIt.Logging.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Pot.App.Errors;
 using Pot.App.Features.Auth.PasswordReset.Request;
+using Pot.AspNetCore.Concerns.Client.Configuration;
 using Pot.AspNetCore.Concerns.Validation;
 using Pot.AspNetCore.Extensions;
 
@@ -10,7 +11,7 @@ namespace Pot.AspNetCore.Features.Auth.PasswordReset.Send;
 internal sealed class Handler
 {
     public static async Task<Results<Ok<Response>, ProblemHttpResult>> Invoke(Request request,
-        HttpContext httpContext, IRequestPasswordResetService passwordResetService,
+        HttpContext httpContext, IRequestPasswordResetService passwordResetService, ClientOptions clientOptions,
         IProblemDetailsInspector problemDetailsInspector,
         ILogger<Handler> logger, CancellationToken cancellationToken)
     {
@@ -31,12 +32,12 @@ internal sealed class Handler
             return TypedResults.Problem(authProblem.ToProblemDetails());
         }
 
-        var input = request.MapToInput(correlationId);
+        var input = request.MapToInput(correlationId, clientOptions.GetPublicUrl());
 
-        var referenceCode = await passwordResetService.RequestResetAsync(input, cancellationToken);
+        await passwordResetService.RequestResetAsync(input, cancellationToken);
 
         // Since this is a password reset request, we do not want to expose info such as whether the username
         // is valid or not. The response therefore will always be a 200. All errors are logged for investigation.
-        return Response.Ok(referenceCode);
+        return Response.Ok();
     }
 }

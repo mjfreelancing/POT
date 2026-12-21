@@ -14,21 +14,17 @@ public sealed class EmailChangePasswordInfo : EmailConfigBase
     [EmailFormat(EmailFormatType.Both)]
     public required string SiteName { get; init; }
 
-    /// <summary>Gets the code that matches this message to the verification screen.</summary>
+    /// <summary>Gets the single-use link that completes the reset.</summary>
     [EmailFormat(EmailFormatType.Both)]
-    public required string ReferenceCode { get; init; }
+    public required string CredentialLink { get; init; }
 
-    /// <summary>Gets the code to enter on the verification screen.</summary>
-    [EmailFormat(EmailFormatType.Both)]
-    public required string VerificationCode { get; init; }
+    /// <summary>Gets the raw link token, kept out of the rendered message so it appears only inside the link.</summary>
+    [EmailFormat(EmailFormatType.None)]
+    public required string LinkToken { get; init; }
 
-    /// <summary>Gets the number of minutes the verification code remains valid.</summary>
+    /// <summary>Gets the number of minutes the link remains valid.</summary>
     [EmailFormat(EmailFormatType.Both)]
     public required int OtpExpiryMinutes { get; init; }
-
-    /// <summary>Gets the temporary password to sign in with after verification.</summary>
-    [EmailFormat(EmailFormatType.Both)]
-    public required string TempPassword { get; init; }
 
     /// <summary>Gets the local date and time of the request.</summary>
     [EmailFormat(EmailFormatType.None)]

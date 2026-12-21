@@ -60,6 +60,12 @@ public abstract class IntegrationAuthFixtureBase : IntegrationFixtureBase, IScen
     protected const string SeededPassword = "Password123!";
 
     /// <summary>
+    /// The password a fixture chooses when completing a reset claim, distinct from the seeded password so the two
+    /// remain tellable apart.
+    /// </summary>
+    protected const string ResetClaimPassword = "New-Password123!";
+
+    /// <summary>
     /// The <c>User-Agent</c> a seeded login is recorded against when the fixture does not care about device identity.
     /// </summary>
     protected const string DefaultUserAgent = "POT Integration Test Agent/1.0";
@@ -179,11 +185,13 @@ public abstract class IntegrationAuthFixtureBase : IntegrationFixtureBase, IScen
     }
 
     /// <summary>
-    /// Requests and completes a password reset for a seeded user, through the product's own routes.
+    /// Requests and completes a password reset for a seeded user, through the product's own routes. The claim
+    /// signs the user in, so the access token it issues is returned for callers that need it.
     /// </summary>
     /// <param name="username">The seeded user's username.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    protected async Task CompletePasswordResetAsync(string username, CancellationToken cancellationToken)
+    /// <returns>The access token issued by the reset claim.</returns>
+    protected async Task<string> CompletePasswordResetAsync(string username, CancellationToken cancellationToken)
     {
         using (var client = CreateClient())
         {
@@ -192,24 +200,27 @@ public abstract class IntegrationAuthFixtureBase : IntegrationFixtureBase, IScen
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
-        var (referenceCode, verificationCode) = await ReadResetCodesAsync(username, cancellationToken);
-        var temporaryPassword = Emails.GetPasswordResetPassword($"{username}@example.com");
+        var linkToken = Emails.GetPasswordResetLink($"{username}@example.com");
 
         using (var client = CreateClient())
         {
             var request = new
             {
-                Username = username,
-                ReferenceCode = referenceCode,
-                VerificationCode = verificationCode
+                Token = linkToken,
+                Password = ResetClaimPassword
             };
 
-            using var response = await client.PostAsJsonAsync("/api/auth/password-reset/verify", request, cancellationToken);
+            using var response = await client.PostAsJsonAsync("/api/auth/claim", request, cancellationToken);
 
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }
 
-        temporaryPassword.ShouldNotBeNullOrWhiteSpace();
+            var claimResult = await response.Content.ReadFromJsonAsync<ClaimResponse>(cancellationToken);
+
+            claimResult.ShouldNotBeNull();
+            claimResult.AccessToken.ShouldNotBeNullOrWhiteSpace();
+
+            return claimResult.AccessToken;
+        }
     }
 
     /// <summary>
@@ -333,22 +344,9 @@ public abstract class IntegrationAuthFixtureBase : IntegrationFixtureBase, IScen
         return await CreatePlatformApproverClientAsync(cancellationToken);
     }
 
-    private async Task<(string ReferenceCode, string VerificationCode)> ReadResetCodesAsync(string username,
-        CancellationToken cancellationToken)
+    private sealed class ClaimResponse
     {
-        using var scope = CreateScope();
-
-        var dbContext = scope.ServiceProvider.GetRequiredService<PotDbContext>();
-
-        var otp = await dbContext.Set<OneTimePasswordEntity>()
-            .AsNoTracking()
-            .Where(entity => entity.Username == username && entity.Reason == OtpReason.PasswordReset)
-            .OrderByDescending(entity => entity.CreatedUtc)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        otp.ShouldNotBeNull();
-
-        return (otp.RefCode, otp.OtpCode);
+        public string? AccessToken { get; set; }
     }
 
     private async Task<SeededUser> SeedUserAsync(string purpose, string displayName, bool assignAdminRole)

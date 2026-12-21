@@ -138,16 +138,58 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
         return InvalidOutput;
     }
 
-    private async Task<EnrichedResult<Output>> ProcessMatchAsync(OneTimePasswordEntity mostRecentOtp, Input input,
+    private Task<EnrichedResult<Output>> ProcessMatchAsync(OneTimePasswordEntity mostRecentOtp, Input input,
         CancellationToken cancellationToken)
     {
-        if (mostRecentOtp.Reason != OtpReason.Signup)
+        if (mostRecentOtp.Reason == OtpReason.Signup)
         {
-            // Reset and invitation links are claimed by their own flows.
+            return CompleteSignupAsync(mostRecentOtp, input, cancellationToken);
+        }
+
+        if (mostRecentOtp.Reason == OtpReason.PasswordReset)
+        {
+            return CompletePasswordResetAsync(mostRecentOtp, input, cancellationToken);
+        }
+
+        // Invitation links are claimed by their own flow.
+        return Task.FromResult(InvalidOutput);
+    }
+
+    private async Task<EnrichedResult<Output>> CompletePasswordResetAsync(OneTimePasswordEntity mostRecentOtp, Input input,
+        CancellationToken cancellationToken)
+    {
+        // Cross-tenant by design: a signed-out caller resolves the username carried by the link.
+        var user = await _userRepository.GetByUsernameAsync(mostRecentOtp.Username, cancellationToken);
+
+        if (user is null)
+        {
+            _logger.LogInformation("No user found for the reset link's username '{Username}'", mostRecentOtp.Username);
             return InvalidOutput;
         }
 
-        return await CompleteSignupAsync(mostRecentOtp, input, cancellationToken);
+        user.PasswordHash = _passwordHasher.GetHash(user, input.Password);
+
+        await _sessionEndingPasswordWriter.EndSessionsAndMoveVersionAsync(user, cancellationToken);
+
+        mostRecentOtp.Status = OtpStatus.Used;
+        mostRecentOtp.VerifiedUtc = _timeProvider.GetUtcDateTimeNow();
+
+        await _otpRepository.SaveAsync(cancellationToken);
+
+        await SendPasswordSetConfirmationAsync(
+            user.Username,
+            user.Email,
+            user.DisplayName,
+            "You can now sign in with your new password.",
+            cancellationToken);
+
+        return EnrichedResult.Success(new Output
+        {
+            Status = OutputStatus.Success,
+            Message = "Success",
+            Username = user.Username,
+            SignsIn = true
+        });
     }
 
     private async Task<EnrichedResult<Output>> CompleteSignupAsync(OneTimePasswordEntity mostRecentOtp, Input input,
@@ -194,7 +236,12 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
 
             await SendApprovalsToPlatformAdminsAsync(mostRecentOtp.Username, input.PlatformAdminRowIds, cancellationToken);
 
-            await SendPasswordSetConfirmationAsync(mostRecentOtp, cancellationToken);
+            await SendPasswordSetConfirmationAsync(
+                mostRecentOtp.Username,
+                mostRecentOtp.Email,
+                mostRecentOtp.Username,
+                "Your account is awaiting a platform administrator's approval. You'll receive an email when it is activated.",
+                cancellationToken);
         }
         catch (UniqueConstraintException ex)
         {
@@ -218,14 +265,15 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
         return SuccessOutput;
     }
 
-    private async Task SendPasswordSetConfirmationAsync(OneTimePasswordEntity mostRecentOtp, CancellationToken cancellationToken)
+    private async Task SendPasswordSetConfirmationAsync(string username, string email, string displayName, string nextStep,
+        CancellationToken cancellationToken)
     {
         var confirmationInfo = new EmailPasswordSetInfo
         {
-            Username = mostRecentOtp.Username,
-            Email = mostRecentOtp.Email,
-            DisplayName = mostRecentOtp.Username,
-            NextStep = "Your account is awaiting a platform administrator's approval. You'll receive an email when it is activated."
+            Username = username,
+            Email = email,
+            DisplayName = displayName,
+            NextStep = nextStep
         };
 
         await _sendEmailChannelWriter.SubmitAsync(EmailType.PasswordSet, confirmationInfo, cancellationToken);

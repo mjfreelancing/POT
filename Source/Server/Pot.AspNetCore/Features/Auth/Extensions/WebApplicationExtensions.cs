@@ -20,7 +20,6 @@ internal static class WebApplicationExtensions
                 .LogoutUser()
                 .RefreshToken()
                 .PasswordResetSend()
-                .PasswordResetVerify()
                 .SignupSend()
                 .Claim();
         }

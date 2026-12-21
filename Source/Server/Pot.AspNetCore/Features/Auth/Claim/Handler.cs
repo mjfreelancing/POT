@@ -2,7 +2,10 @@ using AllOverIt.Logging.Extensions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Pot.App.Errors;
 using Pot.App.Features.Auth.Claim;
+using Pot.App.Features.Auth.Claim.Models;
 using Pot.AspNetCore.Concerns.Auth.Configuration;
+using Pot.AspNetCore.Concerns.Auth.Models;
+using Pot.AspNetCore.Concerns.Auth.Services;
 using Pot.AspNetCore.Concerns.Validation;
 using Pot.AspNetCore.Extensions;
 
@@ -10,9 +13,10 @@ namespace Pot.AspNetCore.Features.Auth.Claim;
 
 internal sealed class Handler
 {
-    public static async Task<Results<Ok<Response>, ProblemHttpResult>> Invoke(Request request,
-        IClaimCredentialLinkService claimCredentialLinkService, PlatformAdminOptions platformAdminOptions,
-        IProblemDetailsInspector problemDetailsInspector, ILogger<Handler> logger, CancellationToken cancellationToken)
+    public static async Task<Results<Ok<Response>, ProblemHttpResult>> Invoke(Request request, HttpContext httpContext,
+        IClaimCredentialLinkService claimCredentialLinkService, IAuthService authService, PlatformAdminOptions platformAdminOptions,
+        AuthenticationOptions authOptions, IProblemDetailsInspector problemDetailsInspector,
+        ILogger<Handler> logger, CancellationToken cancellationToken)
     {
         // The token is a credential, so it is deliberately absent from the log call.
         logger.LogCall(null);
@@ -30,8 +34,33 @@ internal sealed class Handler
 
         var output = await claimCredentialLinkService.ClaimAsync(input, cancellationToken);
 
-        return output.IsSuccess
-            ? Response.Ok(output.Value!)
-            : TypedResults.Problem(output.Error!.ToProblemDetails());
+        if (!output.IsSuccess)
+        {
+            return TypedResults.Problem(output.Error!.ToProblemDetails());
+        }
+
+        string? accessToken = null;
+
+        if (output.Value!.Status == OutputStatus.Success && output.Value.SignsIn)
+        {
+            // A reset or invitation claim signs the person in. The claim has already set the password and moved
+            // the token version, so this sign-in starts the fresh session under the new version.
+            var loginContext = new LoginRequestContext(
+                UserAgent: httpContext.Request.Headers.UserAgent.ToString(),
+                IpAddress: httpContext.Connection.RemoteIpAddress?.ToString());
+
+            var authResult = await authService.LoginAsync(output.Value.Username!, request.Password, loginContext, cancellationToken);
+
+            if (!authResult.IsSuccess || authResult.Value is null)
+            {
+                return TypedResults.Problem(authResult.Error!.ToProblemDetails());
+            }
+
+            RefreshTokenHelper.SetCookie(httpContext, authResult.Value.RefreshToken, authOptions);
+
+            accessToken = authResult.Value.AccessToken;
+        }
+
+        return Response.Ok(output.Value, accessToken);
     }
 }

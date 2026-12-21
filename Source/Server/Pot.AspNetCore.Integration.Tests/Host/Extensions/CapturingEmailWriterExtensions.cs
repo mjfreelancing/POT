@@ -65,16 +65,16 @@ public static class CapturingEmailWriterExtensions
     }
 
     /// <summary>
-    /// Reads the temporary password from the message a password reset sent to an address.
+    /// Reads the single-use link token from the message a password reset sent to an address.
     /// </summary>
     /// <param name="emails">The captured messages.</param>
     /// <param name="recipient">The address the reset message was sent to.</param>
-    /// <returns>The temporary password the reset message carries.</returns>
+    /// <returns>The raw link token the reset link carries.</returns>
     /// <remarks>
-    /// A reset generates a password, stores only its hash, and sends the password itself. Without this helper a
-    /// test could complete a reset but never know the credential that became stored.
+    /// A reset stores only the hash of its link token and sends the token itself. Without this helper a test
+    /// could not claim the link and complete the reset.
     /// </remarks>
-    public static string GetPasswordResetPassword(this CapturingEmailWriter emails, string recipient)
+    public static string GetPasswordResetLink(this CapturingEmailWriter emails, string recipient)
     {
         _ = emails.WhenNotNull();
         ArgumentException.ThrowIfNullOrWhiteSpace(recipient);
@@ -89,6 +89,6 @@ public static class CapturingEmailWriterExtensions
                 $"No password-reset message was captured for '{recipient}'. Captured: {(captured.Length == 0 ? "nothing" : captured)}.");
         }
 
-        return ((EmailChangePasswordInfo)changePassword.Content).TempPassword;
+        return ((EmailChangePasswordInfo)changePassword.Content).LinkToken;
     }
 }

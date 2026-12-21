@@ -6,6 +6,7 @@ using Pot.Data;
 using Pot.Data.Entities;
 using Shouldly;
 using System.Net;
+using System.Net.Http.Json;
 
 namespace Pot.AspNetCore.Integration.Tests.Features.Auth;
 
@@ -24,10 +25,56 @@ public class PasswordResetFixture : IntegrationAuthFixtureBase
 
         refreshStatus.ShouldBe(HttpStatusCode.Unauthorized);
 
-        var sessionAfterReset = (await GetAuthSessionsAsync(user.UserRowId)).Single();
+        var sessionsAfterReset = await GetAuthSessionsAsync(user.UserRowId);
 
-        sessionAfterReset.RowId.ShouldBe(sessionBeforeReset.RowId);
-        sessionAfterReset.RevokedUtc.ShouldNotBeNull();
+        // The claim ends the pre-reset session and then signs the person in, which starts a fresh one.
+        sessionsAfterReset.Count.ShouldBe(2);
+
+        var sessionBefore = sessionsAfterReset.Single(session => session.RowId == sessionBeforeReset.RowId);
+        sessionBefore.RevokedUtc.ShouldNotBeNull();
+
+        var sessionAfter = sessionsAfterReset.Single(session => session.RowId != sessionBeforeReset.RowId);
+        sessionAfter.RevokedUtc.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Should_Sign_In_When_A_Reset_Completes()
+    {
+        var user = await CreateEnabledUserAsync("reset-signin", "Reset Signin User");
+        var loginResult = await LoginAsync(user);
+
+        var newAccessToken = await CompletePasswordResetAsync(user.Username, TestContext.Current.CancellationToken);
+
+        (await GetCurrentUserAsync(newAccessToken)).ShouldBe(HttpStatusCode.OK);
+        (await GetCurrentUserAsync(loginResult.AccessToken!)).ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Should_Keep_The_Current_Password_Valid_Until_The_Reset_Is_Claimed()
+    {
+        var user = await CreateEnabledUserAsync("reset-pending", "Reset Pending User");
+        var loginResult = await LoginAsync(user);
+
+        await RequestPasswordResetAsync(user.Username);
+
+        // The reset has been requested but not claimed, so the old credential and session still work.
+        (await RefreshAsync(loginResult.AccessToken!, loginResult.RefreshToken!)).ShouldBe(HttpStatusCode.OK);
+
+        var secondLogin = await LoginAsync(user);
+
+        secondLogin.AccessToken.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    private async Task RequestPasswordResetAsync(string username)
+    {
+        using var client = CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/auth/password-reset/send",
+            new { Username = username },
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     private async Task<HttpStatusCode> RefreshAsync(string accessToken, string refreshToken)

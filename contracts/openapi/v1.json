@@ -419,135 +419,6 @@
         }
       }
     },
-    "/api/auth/password-reset/verify": {
-      "post": {
-        "tags": [
-          "Auth Api"
-        ],
-        "summary": "Verify a password reset",
-        "description": "Verify a password reset",
-        "operationId": "PasswordResetVerify",
-        "parameters": [
-          {
-            "name": "X-Correlation-Id",
-            "in": "header",
-            "description": "An id of the caller's own to identify this request by in the logs and in any error response. Optional: where it is absent the API generates one. An id that is too long or uses another character is rejected with 400, never altered.",
-            "schema": {
-              "maxLength": 128,
-              "pattern": "^[A-Za-z0-9_.:-]+$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Auth_PasswordReset_Verify_Request"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "headers": {
-              "X-Correlation-Id": {
-                "description": "Identifies this request in the logs - the caller's own id where one was accepted, otherwise one the API generated. Quote it when reporting a problem.",
-                "required": true,
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "headers": {
-              "X-Correlation-Id": {
-                "description": "Identifies this request in the logs - the caller's own id where one was accepted, otherwise one the API generated. Quote it when reporting a problem.",
-                "required": true,
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "headers": {
-              "X-Correlation-Id": {
-                "description": "Identifies this request in the logs - the caller's own id where one was accepted, otherwise one the API generated. Quote it when reporting a problem.",
-                "required": true,
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Auth_PasswordReset_Verify_Response"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "Request Timeout",
-            "headers": {
-              "X-Correlation-Id": {
-                "description": "Identifies this request in the logs - the caller's own id where one was accepted, otherwise one the API generated. Quote it when reporting a problem.",
-                "required": true,
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Payload Too Large",
-            "headers": {
-              "X-Correlation-Id": {
-                "description": "Identifies this request in the logs - the caller's own id where one was accepted, otherwise one the API generated. Quote it when reporting a problem.",
-                "required": true,
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/auth/signup/send": {
       "post": {
         "tags": [
@@ -7473,6 +7344,13 @@
             ],
             "description": "Gets the number of minutes to wait before retrying, when applicable.",
             "format": "int32"
+          },
+          "accessToken": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Gets the access token issued when the claim signs the person in."
           }
         },
         "description": "Describes the result of claiming a credential link."
@@ -7537,63 +7415,7 @@
       },
       "Auth_PasswordReset_Send_Response": {
         "type": "object",
-        "properties": {
-          "referenceCode": {
-            "type": "string",
-            "description": "Gets the reference code used to complete the password-reset process."
-          }
-        },
         "description": "Describes the result of sending a password-reset message."
-      },
-      "Auth_PasswordReset_Verify_Request": {
-        "required": [
-          "username",
-          "referenceCode",
-          "verificationCode"
-        ],
-        "type": "object",
-        "properties": {
-          "username": {
-            "type": "string",
-            "description": "The user's username"
-          },
-          "referenceCode": {
-            "type": "string",
-            "description": "The reference code to pair with the OTP verification code"
-          },
-          "verificationCode": {
-            "type": "string",
-            "description": "The OTP verification code"
-          }
-        },
-        "description": "Carries the username, reference code and verification code needed to verify a password-reset request."
-      },
-      "Auth_PasswordReset_Verify_Response": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "description": "Gets the outcome of the password-reset verification."
-          },
-          "message": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Gets an explanation of the verification outcome, when provided."
-          },
-          "retryMinutes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Gets the number of minutes to wait before retrying, when applicable.",
-            "format": "int32"
-          }
-        },
-        "description": "Describes the result of verifying a password-reset request."
       },
       "Auth_Refresh_Response": {
         "type": "object",

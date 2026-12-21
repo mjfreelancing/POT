@@ -62,21 +62,6 @@ internal static class RouteGroupBuilderExtensions
         return routeGroupBuilder;
     }
 
-    public static RouteGroupBuilder PasswordResetVerify(this RouteGroupBuilder routeGroupBuilder)
-    {
-        // Password reset happens while the user is signed out.
-        routeGroupBuilder
-            .MapPost(AuthEndpoints.PasswordResetVerify, PasswordReset.Verify.Handler.Invoke)
-            .AllowAnonymous()
-            .WithName(nameof(PasswordResetVerify))
-            .WithSummary("Verify a password reset")
-            .WithDescription("Verify a password reset")
-            .Produces<PasswordReset.Verify.Response>(StatusCodes.Status200OK)
-            .ProducesRequestBodyProblems();
-
-        return routeGroupBuilder;
-    }
-
     public static RouteGroupBuilder SignupSend(this RouteGroupBuilder routeGroupBuilder)
     {
         // Signup happens before the user exists.

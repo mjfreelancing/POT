@@ -16,19 +16,24 @@ public sealed class Response
     /// <summary>Gets the number of minutes to wait before retrying, when applicable.</summary>
     public int? RetryMinutes { get; init; }
 
+    /// <summary>Gets the access token issued when the claim signs the person in.</summary>
+    public string? AccessToken { get; init; }
+
     /// <summary>Creates a response from the claim result.</summary>
     /// <param name="output">The result returned by the claim operation.</param>
-    public static Ok<Response> Ok(Output output)
+    /// <param name="accessToken">The access token issued when the claim signs the person in.</param>
+    public static Ok<Response> Ok(Output output, string? accessToken)
     {
-        return TypedResults.Ok(new Response(output));
+        return TypedResults.Ok(new Response(output, accessToken));
     }
 
-    private Response(Output output)
+    private Response(Output output, string? accessToken)
     {
         _ = output.WhenNotNull();
 
         Status = output.Status.Name;
         Message = output.Message;
         RetryMinutes = output.RetryMinutes;
+        AccessToken = accessToken;
     }
 }
