@@ -2,7 +2,7 @@
 
 **Status:** In Progress
 **Priority:** High
-**Last Updated:** 2026-12-19
+**Last Updated:** 2026-12-21
 **Feature ID:** 0032
 **Discovery:** complete
 **Scope:** Every path that today mails a server-generated password — sign-up, password reset, invitation
@@ -126,6 +126,48 @@ No one may force a password change on another user; that capability is out of sc
 - **E1.** Signing in with a password for an account that has none does not read as a wrong password. A
   `Pending` account with a live invitation is pointed at its link; a `Pending` account whose invitation was
   invalidated, or an `Expired` account, is told the invitation lapsed and to ask to be re-invited.
+
+## Copy
+
+The copy below is the D3 surface. Entries are marked **Delivered** once the wording is in the product;
+the client-only entries are filled in as the client work lands, so this section is the one place to review
+and approve every message before the work ships.
+
+### Emails
+
+Every link email carries the single-use link as the button **Choose your password** (reset: **Choose a
+new password**), states its lifetime and that it can be used once, and never contains a password.
+
+| Email | Delivered | Copy |
+| ----- | --------- | ---- |
+| Sign-up link | Yes | Header **Verify Your POT Account** — "Complete your signup". Body: "Hello `{Username}`, use the link below to choose your password and complete signup." Link **Choose your password**. "The link is valid for 15 minutes and can be used once." "If you did not request this, you can ignore this email." |
+| Password-reset link | Yes | Header **Reset Your Password** — "Password reset request". Body: "Hello `{DisplayName}`, use the details below to reset the password for this account." (Account / Site / Requested-at table.) Link **Choose a new password**. "The link is valid for 15 minutes and can be used once." "If you did not request this, you can ignore this email." |
+| Invitation link | Yes | Header **You've Been Invited to POT** — "Your account is ready". Body: "Hello `{DisplayName}`, `{InvitedByLabel}` has created an account for you on the site `{SiteName}`. Use the link below to choose your password and activate your account." Link **Choose your password**. "Your username is `{Username}`. The link is valid for 7 days and can be used once." "If you did not expect this invitation, you can ignore this email." |
+| Password-set confirmation | Yes | Header **Your Password Is Set** — "Your account password was changed". Body: "Hello `{DisplayName}`, the password for `{Username}` has been set." Then, by flow: invitation and reset — "You can now sign in with your new password."; sign-up — "Your account is awaiting a platform administrator's approval. You'll receive an email when it is activated." |
+| Invitation expired | Yes | Header **Your Invitation Has Expired** — "The invitation to join was not used". Body: "Hello `{DisplayName}`, the invitation to join the site `{SiteName}` has expired without being used. Ask the person who invited you to send another invitation if you still want to join." "Your username is `{Username}`." |
+
+### Sign-in messages for an account with no password
+
+| Situation | Delivered | Copy |
+| --------- | --------- | ---- |
+| `Pending` account with a live invitation | Yes | "This account has no password yet. Use the link from your invitation email to choose your password and sign in." |
+| `Pending` account with no live invitation, or an `Expired` account | Yes | "Your invitation has lapsed. Ask the person who invited you to send a new invitation." |
+
+### Claim refusals (server messages the client renders)
+
+| Outcome | Delivered | Copy |
+| ------- | --------- | ---- |
+| Link used, mismatched or unknown | Yes | "This link is no longer valid." |
+| Link past its lifetime | Yes | "This link has expired." |
+| Too many attempts | Yes | "Too many attempts. Please request a new link." (retry in 5 minutes) |
+| Sign-up username taken | Yes | "Username is taken. Choose another name." |
+
+### Pending — client
+
+- The per-flow dead-link page copy (an invitation says to ask the person who invited them to send
+  another; sign-up and reset say to request a new link) and the request-time "check your email — the
+  link is valid for 15 minutes" guidance are delivered with the client work and recorded here when they
+  land.
 
 ## Requirement Coverage
 
