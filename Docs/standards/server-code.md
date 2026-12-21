@@ -184,5 +184,7 @@ The one allowed abbreviation in a variable name is `kvp`, for a dictionary key-v
 - `<see cref="..." />` for a type, `<see langword="..." />` for a keyword, `<remarks>` for threading,
   side effects or rationale, and `<exception cref="..." />` only on a public or internal method that
   deliberately throws.
+- A documented member is separated from its neighbours by a blank line; the doc comment sits directly
+  above the member it documents, with no blank line between the comment and the member.
 - Do not add documentation to silence an analyzer on trivial boilerplate, generated code or a test
   helper; suppress the warning instead.
