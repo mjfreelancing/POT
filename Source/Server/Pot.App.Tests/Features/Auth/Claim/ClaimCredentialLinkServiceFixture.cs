@@ -71,6 +71,36 @@ public class ClaimCredentialLinkServiceFixture : PotFixtureBase
         }
 
         [Fact]
+        public async Task Should_Refuse_An_Active_Invitation_Link_Whose_Lifetime_Has_Passed_Without_Waiting_For_The_Sweep()
+        {
+            var now = new DateTime(2026, 12, 21, 10, 0, 0, DateTimeKind.Utc);
+
+            _timeProviderFake.GetUtcDateTimeNow().Returns(now);
+
+            var otp = CreateOtp(OtpStatus.Active, OtpReason.Invitation);
+            otp.ExpiryUtc = now.AddMinutes(-1);
+
+            ArrangeTokenLookup([otp]);
+
+            var user = EntityFactory.CreateUser(EntityFactory.CreateSite(), Username, RequesterEmail, "Signup User");
+            user.Status = UserStatus.Pending;
+            user.PasswordHash = null;
+
+            _userRepositoryFake
+                .GetByUsernameAsync(Username, Arg.Any<CancellationToken>())
+                .Returns(user);
+
+            var result = await CreateService().ClaimAsync(CreateInput([]), CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value!.Status.ShouldBe(OutputStatus.Expired);
+
+            await _emailWriterFake
+                .DidNotReceive()
+                .SubmitAsync(Arg.Any<EmailType>(), Arg.Any<EmailConfigBase>(), Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
         public async Task Should_Create_An_Approval_Account_With_The_Submitted_Password()
         {
             var otp = CreateOtp(OtpStatus.Active);

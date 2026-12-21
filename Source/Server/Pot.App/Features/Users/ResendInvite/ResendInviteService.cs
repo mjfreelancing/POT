@@ -53,17 +53,24 @@ internal sealed class ResendInviteService : IResendInviteService
                 return EnrichedResult.Fail<bool>(userError);
             }
 
-            // Only an outstanding invitation can be re-sent; an active user is held back so the caller is not
-            // left depending on a link nobody sent them.
-            if (user.Status != UserStatus.Pending)
+            // Only an outstanding invitation can be re-sent, or one that lapsed so the administrator can re-invite
+            // the person; an active user is held back so the caller is not left depending on a link nobody sent them.
+            if (user.Status != UserStatus.Pending && user.Status != UserStatus.Expired)
             {
                 var statusError = ApiDetailErrorFactory.CreateBadRequestError(
                     nameof(user.Status),
-                    "An invitation can only be re-sent while it is still outstanding.");
+                    "An invitation can only be re-sent while it is still outstanding or after it has expired.");
 
                 _logger.LogApiError(statusError);
 
                 return EnrichedResult.Fail<bool>(statusError);
+            }
+
+            // Re-inviting an expired invitation returns the account to Pending before the fresh link is issued, so
+            // the account is awaiting its invitation rather than showing as expired.
+            if (user.Status == UserStatus.Expired)
+            {
+                user.Status = UserStatus.Pending;
             }
 
             // A fresh link is issued and any earlier link for this invitation is invalidated, so the previous

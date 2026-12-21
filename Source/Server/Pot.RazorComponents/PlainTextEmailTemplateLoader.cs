@@ -12,6 +12,7 @@ public static class PlainTextEmailTemplateLoader
     public static readonly string UserDeleted = "Emails.UserDeleted.UserDeletedEmail.text";
     public static readonly string SiteDeleted = "Emails.SiteDeleted.SiteDeletedEmail.text";
     public static readonly string PasswordSet = "Emails.PasswordSet.PasswordSetEmail.text";
+    public static readonly string InvitationExpired = "Emails.InvitationExpired.InvitationExpiredEmail.text";
 
     public static string Populate(string templateName, IDictionary<string, object?> replacements)
     {

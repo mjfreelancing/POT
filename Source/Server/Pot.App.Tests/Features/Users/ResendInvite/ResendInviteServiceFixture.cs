@@ -38,7 +38,7 @@ public class ResendInviteServiceFixture : PotFixtureBase
         }
 
         [Fact]
-        public async Task Should_Fail_And_Not_Write_When_The_User_Is_Not_Pending()
+        public async Task Should_Fail_And_Not_Write_When_The_User_Is_Neither_Pending_Nor_Expired()
         {
             // Seeded users are enabled, so an invitation cannot be outstanding for them.
             var user = EntityFactory.CreateUser(EntityFactory.CreateSite(), "enabled-user");
@@ -52,6 +52,31 @@ public class ResendInviteServiceFixture : PotFixtureBase
             result.IsSuccess.ShouldBeFalse();
 
             await _userRepositoryFake.DidNotReceive().SaveAsync(Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task Should_Return_An_Expired_User_To_Pending_And_Issue_A_Fresh_Link()
+        {
+            var user = ArrangeExpiredUser();
+
+            var result = await CreateService().ResendInviteAsync(user.RowId, ClientUrl, CancellationToken.None);
+
+            result.IsSuccess.ShouldBeTrue();
+            user.Status.ShouldBe(UserStatus.Pending);
+
+            await _otpServiceFake
+                .Received(1)
+                .AddOtpDataForUserAsync(
+                    OtpReason.Invitation,
+                    user,
+                    Arg.Any<string>(),
+                    10080,
+                    Arg.Any<CancellationToken>());
+
+            await _emailWriterFake.Received(1).SubmitAsync(
+                EmailType.Invitation,
+                Arg.Is<EmailInvitationInfo>(info => info.Username == "expired-user"),
+                Arg.Any<CancellationToken>());
         }
 
         [Fact]
@@ -114,6 +139,41 @@ public class ResendInviteServiceFixture : PotFixtureBase
             var caller = EntityFactory.CreateUser(site, "caller", "caller@example.com", "Casey Caller");
             var user = EntityFactory.CreateUser(site, "pending-user", "pending@example.com", "Pending User");
             user.Status = UserStatus.Pending;
+            user.PasswordHash = null;
+
+            _userRepositoryFake.GetCurrentUser(includeSite: true).Returns(caller);
+
+            _userRepositoryFake
+                .GetForCurrentSiteAsync(user.RowId, Arg.Any<CancellationToken>())
+                .Returns(user);
+
+            _otpServiceFake
+                .AddOtpDataForUserAsync(
+                    OtpReason.Invitation,
+                    user,
+                    Arg.Any<string>(),
+                    10080,
+                    Arg.Any<CancellationToken>())
+                .Returns(new UserOtpData
+                {
+                    TempPassword = string.Empty,
+                    TempPasswordHash = string.Empty,
+                    ReferenceCode = string.Empty,
+                    OtpCode = string.Empty,
+                    LinkToken = "raw-token",
+                    OtpExpiryMinutes = 10080
+                });
+
+            return user;
+        }
+
+        private UserEntity ArrangeExpiredUser()
+        {
+            var site = EntityFactory.CreateSite(name: "Invite Site");
+
+            var caller = EntityFactory.CreateUser(site, "caller", "caller@example.com", "Casey Caller");
+            var user = EntityFactory.CreateUser(site, "expired-user", "expired@example.com", "Expired User");
+            user.Status = UserStatus.Expired;
             user.PasswordHash = null;
 
             _userRepositoryFake.GetCurrentUser(includeSite: true).Returns(caller);

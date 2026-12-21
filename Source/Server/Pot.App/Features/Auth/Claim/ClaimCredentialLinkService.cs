@@ -90,10 +90,6 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
 
         using var otpTracking = _otpRepository.WithTracking();
 
-        // Pro-actively expire old requests in case the background job hasn't run recently. This is the
-        // enforcement point for a link used after its lifetime, independent of the sweep's cadence.
-        await _otpService.UpdateExpiredRequestsAsync(null, cancellationToken);
-
         var tokenHash = LinkTokenGenerator.GetHash(input.Token);
 
         var otpEntities = await _otpRepository.GetRequestsByLinkTokenHashAsync(tokenHash, cancellationToken);
@@ -114,6 +110,13 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
 
         if (mostRecentOtp.Status == OtpStatus.Active)
         {
+            // Refuse a link whose lifetime has passed at the moment it is used, without waiting for the sweep.
+            // The row is left active so the sweep can still move the account of a lapsed invitation to Expired.
+            if (mostRecentOtp.ExpiryUtc <= _timeProvider.GetUtcDateTimeNow())
+            {
+                return ExpiredOutput;
+            }
+
             return await ProcessMatchAsync(mostRecentOtp, input, cancellationToken);
         }
 

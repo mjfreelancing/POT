@@ -109,6 +109,7 @@ internal sealed class SendEmailChannel : ISendEmailChannelReader, ISendEmailChan
             EmailType.UserDeleted => (config, token) => emailSender.SendUserDeletedEmailAsync((EmailUserDeletedInfo)config, token),
             EmailType.SiteDeleted => (config, token) => emailSender.SendSiteDeletedEmailAsync((EmailSiteDeletedInfo)config, token),
             EmailType.PasswordSet => (config, token) => emailSender.SendPasswordSetEmailAsync((EmailPasswordSetInfo)config, token),
+            EmailType.InvitationExpired => (config, token) => emailSender.SendInvitationExpiredEmailAsync((EmailInvitationExpiredInfo)config, token),
 
             _ => throw new NotSupportedException($"The email type '{channelConfig.EmailType}' is not supported.")
         };

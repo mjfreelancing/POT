@@ -12,6 +12,7 @@ using Pot.RazorComponents.Emails.ApprovalRejected;
 using Pot.RazorComponents.Emails.BudgetReminder;
 using Pot.RazorComponents.Emails.ChangePassword;
 using Pot.RazorComponents.Emails.Invitation;
+using Pot.RazorComponents.Emails.InvitationExpired;
 using Pot.RazorComponents.Emails.PasswordSet;
 using Pot.RazorComponents.Emails.PendingApproval;
 using Pot.RazorComponents.Emails.Signup;
@@ -35,6 +36,7 @@ internal sealed class EmailSender : IEmailSender
     private const string OwnAccountDeletedSubject = "POT - Your Account Was Deleted";
     private const string SiteDeletedSubject = "POT - Site Deleted";
     private const string PasswordSetSubject = "POT - Password Set";
+    private const string InvitationExpiredSubject = "POT - Invitation Expired";
     
     private readonly IRazorComponentRenderer _razorRenderer;
     private readonly SmtpConfiguration _smtpConfiguration;
@@ -118,6 +120,13 @@ internal sealed class EmailSender : IEmailSender
         _logger.LogCall(this, new { config.Username });
 
         return SendEmailAsync<PasswordSetEmail>(config, PasswordSetSubject, PlainTextEmailTemplateLoader.PasswordSet, cancellationToken);
+    }
+
+    public Task SendInvitationExpiredEmailAsync(EmailInvitationExpiredInfo config, CancellationToken cancellationToken)
+    {
+        _logger.LogCall(this, new { config.Username });
+
+        return SendEmailAsync<InvitationExpiredEmail>(config, InvitationExpiredSubject, PlainTextEmailTemplateLoader.InvitationExpired, cancellationToken);
     }
 
     private async Task SendEmailAsync<TEmailComponent>(EmailConfigBase config, string subject, string plainTextTemplateName,

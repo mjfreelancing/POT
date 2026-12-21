@@ -11,5 +11,6 @@ public enum EmailType
     BudgetReminder,
     UserDeleted,
     SiteDeleted,
-    PasswordSet
+    PasswordSet,
+    InvitationExpired
 }

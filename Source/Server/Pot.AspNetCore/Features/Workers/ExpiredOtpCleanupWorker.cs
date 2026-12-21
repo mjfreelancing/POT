@@ -3,6 +3,7 @@ using AllOverIt.GenericHost;
 using Pot.App.Concerns.Time;
 using Pot.App.Concerns.Time.Extensions;
 using Pot.App.Features.Otp;
+using Pot.App.Features.Users.InvitationExpiry;
 using Pot.AspNetCore.Concerns.Health;
 
 namespace Pot.AspNetCore.Features.Workers;
@@ -45,6 +46,13 @@ internal sealed class ExpiredOtpCleanupWorker : BackgroundWorker
 
                 try
                 {
+                    // Invitations expire first, so the accounts of lapsed invitations are moved to Expired before
+                    // the generic sweep marks their links expired; the reverse order would leave the accounts
+                    // Pending with no link left to act on.
+                    var invitationExpiryService = serviceProvider.GetRequiredService<IInvitationExpiryService>();
+
+                    await invitationExpiryService.ExpireUnusedInvitationsAsync(stoppingToken);
+
                     var otpService = serviceProvider.GetRequiredService<IOtpService>();
 
                     await otpService.UpdateExpiredRequestsAsync(null, stoppingToken);

@@ -15,6 +15,8 @@
     <EmbeddedResource Include="Emails\PendingApproval\PendingApprovalEmail.text" />
     <EmbeddedResource Include="Emails\ChangePassword\ChangePasswordEmail.text" />
     <EmbeddedResource Include="Emails\Invitation\InvitationEmail.text" />
+    <EmbeddedResource Include="Emails\InvitationExpired\InvitationExpiredEmail.text" />
+    <EmbeddedResource Include="Emails\PasswordSet\PasswordSetEmail.text" />
     <EmbeddedResource Include="Emails\Signup\SignupEmail.text" />
   </ItemGroup>
 

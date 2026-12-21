@@ -15,4 +15,5 @@ public interface IEmailSender : IPotScopedDependency
     Task SendUserDeletedEmailAsync(EmailUserDeletedInfo config, CancellationToken cancellationToken);
     Task SendSiteDeletedEmailAsync(EmailSiteDeletedInfo config, CancellationToken cancellationToken);
     Task SendPasswordSetEmailAsync(EmailPasswordSetInfo config, CancellationToken cancellationToken);
+    Task SendInvitationExpiredEmailAsync(EmailInvitationExpiredInfo config, CancellationToken cancellationToken);
 }
