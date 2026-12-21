@@ -290,6 +290,10 @@ namespace Pot.Data.Migrations
                     b.Property<DateTime>("ExpiryUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("LinkTokenHash")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("OtpCode")
                         .IsRequired()
                         .HasMaxLength(6)
@@ -334,6 +338,8 @@ namespace Pot.Data.Migrations
                     b.HasIndex("Etag");
 
                     b.HasIndex("ExpiryUtc");
+
+                    b.HasIndex("LinkTokenHash");
 
                     b.HasIndex("RowId")
                         .IsUnique();
@@ -521,7 +527,6 @@ namespace Pot.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 

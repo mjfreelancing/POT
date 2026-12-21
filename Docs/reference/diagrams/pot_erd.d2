@@ -51,6 +51,7 @@ auth.AuthSession: {
   CreatedUtc: timestamp with time zone \[NOT NULL\]
   ExpiresUtc: timestamp with time zone \[NOT NULL\]
   RevokedUtc: timestamp with time zone
+  TokenVersion: integer \[NOT NULL\]
   LastSeenUtc: timestamp with time zone
   UserAgent: character varying(512)(512)
   IpAddress: character varying(45)(45)
@@ -107,6 +108,7 @@ auth.OneTimePassword: {
   AttemptCount: integer \[NOT NULL\]
   Status: character varying(50)(50) \[NOT NULL\]
   TempPasswordHash: character varying(100)(100)
+  LinkTokenHash: character varying(100)(100)
   CreatedUtc: timestamp with time zone \[NOT NULL\]
   ExpiryUtc: timestamp with time zone \[NOT NULL\]
   VerifiedUtc: timestamp with time zone
@@ -163,7 +165,7 @@ auth.User: {
   Email: citext(100) \[NOT NULL\]
   DisplayName: character varying(100)(100) \[NOT NULL\]
   Status: character varying(50)(50) \[NOT NULL\]
-  PasswordHash: character varying(100)(100) \[NOT NULL\]
+  PasswordHash: character varying(100)(100)
   TokenVersion: integer \[NOT NULL\]
   LastLoggedInUtc: timestamp with time zone
   SiteId: integer \[NOT NULL\] {constraint: foreign_key}
