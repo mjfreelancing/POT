@@ -1,2 +1,2 @@
 export { SignupForm } from './components';
-export { default as SignupDialog } from './SignupDialog';
+export { default as SignupPanel } from './SignupPanel';

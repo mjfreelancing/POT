@@ -14,9 +14,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib';
 
-import { PasswordResetDialog } from './passwordReset';
+import { PasswordResetPanel } from './passwordReset';
 import type { DisplayError } from './passwordReset/types/passwordResetTypes';
-import { SignupDialog } from './signup';
+import { SignupPanel } from './signup';
 
 type LoginNotice = {
   title: string;
@@ -58,8 +58,7 @@ function LoginForm({
   const [isLoading, setIsLoading] = useState(false);
   const [isLongWait, setIsLongWait] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [showPasswordReset, setShowPasswordReset] = useState(false);
-  const [showSignup, setShowSignup] = useState(false);
+  const [view, setView] = useState<'login' | 'signup' | 'reset'>('login');
 
   // Reset the long-wait clock on every sign-in attempt boundary (start and end)
   // so the loading live region never shows stale text. Done as a render-time
@@ -127,6 +126,25 @@ function LoginForm({
     }
   }
 
+  if (view === 'signup') {
+    return (
+      <div className={cn('flex flex-col gap-6', className)} {...props}>
+        <SignupPanel onBack={() => setView('login')} onError={onSignupError} />
+      </div>
+    );
+  }
+
+  if (view === 'reset') {
+    return (
+      <div className={cn('flex flex-col gap-6', className)} {...props}>
+        <PasswordResetPanel
+          onBack={() => setView('login')}
+          onError={onPasswordResetError}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className={cn('flex flex-col gap-6', className)} {...props}>
       <Card>
@@ -176,7 +194,7 @@ function LoginForm({
                     <Label htmlFor="password">Password</Label>
                     <button
                       type="button"
-                      onClick={() => setShowPasswordReset(true)}
+                      onClick={() => setView('reset')}
                       className="ml-auto inline-block text-sm underline-offset-4 hover:underline text-muted-foreground hover:text-primary transition-colors"
                       tabIndex={3}
                     >
@@ -233,7 +251,7 @@ function LoginForm({
                 <span className="inline-block w-2" />
                 <button
                   type="button"
-                  onClick={() => setShowSignup(true)}
+                  onClick={() => setView('signup')}
                   className="underline underline-offset-4 text-foreground hover:text-primary transition-colors"
                   tabIndex={5}
                 >
@@ -244,18 +262,6 @@ function LoginForm({
           </div>
         </CardContent>
       </Card>
-
-      <PasswordResetDialog
-        open={showPasswordReset}
-        onOpenChange={setShowPasswordReset}
-        onError={onPasswordResetError}
-      />
-
-      <SignupDialog
-        open={showSignup}
-        onOpenChange={setShowSignup}
-        onError={onSignupError}
-      />
     </div>
   );
 }

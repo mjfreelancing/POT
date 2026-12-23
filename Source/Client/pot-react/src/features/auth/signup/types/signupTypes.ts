@@ -16,12 +16,11 @@ type SignupData = {
 };
 
 /**
- * Props for the main signup dialog
+ * Props for the signup panel shown in place of the login card
  */
-type SignupDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+type SignupPanelProps = {
+  onBack: () => void;
   onError: (error: DisplayError | null) => void; // null to clear errors
 };
 
-export type { DisplayError, SignupData, SignupDialogProps, SignupState };
+export type { DisplayError, SignupData, SignupPanelProps, SignupState };

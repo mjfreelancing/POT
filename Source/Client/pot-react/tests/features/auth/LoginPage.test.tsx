@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { AuthenticationError, UnexpectedError } from '@/api/errors/apiErrors';
+import { useRequestPasswordReset, useRequestSignup } from '@/api/hooks';
 import { useLogin } from '@/api/hooks/useAuth';
 import { useCacheInvalidation } from '@/concerns';
 import { useAuthContext } from '@/features/auth/contexts';
@@ -30,6 +31,11 @@ vi.mock('react-router', async importOriginal => {
 
 vi.mock('@/api/hooks/useAuth', () => ({
   useLogin: vi.fn(),
+}));
+
+vi.mock('@/api/hooks', () => ({
+  useRequestSignup: vi.fn(),
+  useRequestPasswordReset: vi.fn(),
 }));
 
 vi.mock('@/features/auth/contexts', () => ({
@@ -82,6 +88,24 @@ describe('LoginPage', () => {
       mutate: vi.fn(),
       reset: vi.fn(),
     } as unknown as ReturnType<typeof useLogin>);
+
+    vi.mocked(useRequestSignup).mockReturnValue({
+      sendSignup: vi.fn(),
+      isPending: false,
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(),
+      reset: vi.fn(),
+      data: undefined,
+    } as unknown as ReturnType<typeof useRequestSignup>);
+
+    vi.mocked(useRequestPasswordReset).mockReturnValue({
+      sendPasswordReset: vi.fn(),
+      isPending: false,
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(),
+      reset: vi.fn(),
+      data: undefined,
+    } as unknown as ReturnType<typeof useRequestPasswordReset>);
 
     vi.mocked(useCacheInvalidation).mockReturnValue(invalidateCacheMock);
   });
@@ -313,5 +337,37 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(screen.queryByText('Unexpected Error')).not.toBeInTheDocument();
     });
+  });
+
+  test('swaps the login card for the sign-up panel and back', async () => {
+    renderLoginPage();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(await screen.findByText('Create Account')).toBeInTheDocument();
+    expect(screen.queryByText('Login to your account')).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to login' }),
+    );
+
+    expect(await screen.findByText('Login to your account')).toBeInTheDocument();
+  });
+
+  test('swaps the login card for the password-reset panel and back', async () => {
+    renderLoginPage();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Forgot your password?' }),
+    );
+
+    expect(await screen.findByText('Reset Password')).toBeInTheDocument();
+    expect(screen.queryByText('Login to your account')).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to login' }),
+    );
+
+    expect(await screen.findByText('Login to your account')).toBeInTheDocument();
   });
 });

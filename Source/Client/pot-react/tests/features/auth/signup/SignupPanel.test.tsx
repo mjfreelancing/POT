@@ -2,12 +2,12 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { useRequestPasswordReset } from '@/api/hooks';
-import PasswordResetDialog from '@/features/auth/passwordReset/PasswordResetDialog';
+import { useRequestSignup } from '@/api/hooks';
+import SignupPanel from '@/features/auth/signup/SignupPanel';
 import { SuccessResult } from '@/lib';
 
 vi.mock('@/api/hooks', () => ({
-  useRequestPasswordReset: vi.fn(),
+  useRequestSignup: vi.fn(),
 }));
 
 vi.mock('@/concerns', () => ({
@@ -18,36 +18,43 @@ vi.mock('@/concerns', () => ({
   },
 }));
 
-function renderPasswordResetDialog() {
-  return render(
-    <PasswordResetDialog open onOpenChange={vi.fn()} onError={vi.fn()} />,
-  );
+function renderSignupPanel() {
+  return render(<SignupPanel onBack={vi.fn()} onError={vi.fn()} />);
 }
 
-describe('PasswordResetDialog', () => {
-  const sendPasswordResetMock = vi.fn();
+describe('SignupPanel', () => {
+  const sendSignupMock = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
 
-    vi.mocked(useRequestPasswordReset).mockReturnValue({
-      sendPasswordReset: sendPasswordResetMock,
+    vi.mocked(useRequestSignup).mockReturnValue({
+      sendSignup: sendSignupMock,
       isPending: false,
       mutate: vi.fn(),
       mutateAsync: vi.fn(),
       reset: vi.fn(),
       data: undefined,
-    } as unknown as ReturnType<typeof useRequestPasswordReset>);
+    } as unknown as ReturnType<typeof useRequestSignup>);
   });
 
   test('switches to check-your-email guidance with no code entry or start-over', async () => {
-    sendPasswordResetMock.mockResolvedValue(new SuccessResult(undefined));
+    sendSignupMock.mockResolvedValue(
+      new SuccessResult({
+        status: 'Success' as const,
+        message: 'Success',
+      }),
+    );
 
-    renderPasswordResetDialog();
+    renderSignupPanel();
 
-    await userEvent.type(screen.getByLabelText('Username'), 'reset.user');
+    await userEvent.type(screen.getByLabelText('Username'), 'new.user');
+    await userEvent.type(
+      screen.getByLabelText('Email'),
+      'new.user@example.com',
+    );
     await userEvent.click(
-      screen.getByRole('button', { name: 'Send Reset Link' }),
+      screen.getByRole('button', { name: 'Send Sign-up Link' }),
     );
 
     expect(

@@ -15,17 +15,16 @@ type PasswordResetData = {
 };
 
 /**
- * Props for the main password reset dialog
+ * Props for the password reset panel shown in place of the login card
  */
-type PasswordResetDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+type PasswordResetPanelProps = {
+  onBack: () => void;
   onError: (error: DisplayError | null) => void; // null to clear errors
 };
 
 export type {
   DisplayError,
   PasswordResetData,
-  PasswordResetDialogProps,
+  PasswordResetPanelProps,
   PasswordResetState,
 };
