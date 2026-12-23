@@ -21,6 +21,8 @@ public class UpdateApprovalServiceFixture : PotFixtureBase
         private readonly IPreUpdateChecker _preUpdateCheckerFake = Substitute.For<IPreUpdateChecker>();
         private readonly ISendEmailChannelWriter _emailWriterFake = Substitute.For<ISendEmailChannelWriter>();
 
+        private const string ClientUrl = "https://client.example.com";
+
         [Fact]
         public async Task Should_Address_The_Accepted_Email_To_The_Users_Display_Name()
         {
@@ -32,6 +34,7 @@ public class UpdateApprovalServiceFixture : PotFixtureBase
                 EmailType.ApprovalAccepted,
                 Arg.Is<EmailApprovalStatusInfo>(info => info.Username == user.Username &&
                     info.DisplayName == user.DisplayName &&
+                    info.LoginUrl == $"{ClientUrl}/login" &&
                     info.RecipientName == user.DisplayName),
                 Arg.Any<CancellationToken>());
         }
@@ -47,6 +50,7 @@ public class UpdateApprovalServiceFixture : PotFixtureBase
                 EmailType.ApprovalRejected,
                 Arg.Is<EmailApprovalStatusInfo>(info => info.Username == user.Username &&
                     info.DisplayName == user.DisplayName &&
+                    info.LoginUrl == $"{ClientUrl}/login" &&
                     info.RecipientName == user.DisplayName),
                 Arg.Any<CancellationToken>());
         }
@@ -88,7 +92,8 @@ public class UpdateApprovalServiceFixture : PotFixtureBase
             {
                 RowId = user.RowId,
                 Etag = user.Etag,
-                Status = status
+                Status = status,
+                ClientUrl = ClientUrl
             };
         }
 

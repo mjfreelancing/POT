@@ -12,14 +12,13 @@ USERNAME
 
 PASSWORD
 --------
-Use the temporary password from your original verification email.
+Use the password you chose when you signed up.
 
 
 NEXT STEPS
 ----------
-1. Sign in at https://payontime.com.au/login
-2. Use your username and temporary password
-3. Change your password after sign in
+1. Sign in at {LoginUrl}
+2. Use your username and the password you chose when you signed up
 
 
 ---

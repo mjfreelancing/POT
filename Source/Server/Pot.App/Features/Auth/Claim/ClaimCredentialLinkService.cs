@@ -279,7 +279,7 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
         {
             await _otpRepository.SaveAsync(cancellationToken);
 
-            await SendApprovalsToPlatformAdminsAsync(mostRecentOtp.Username, input.PlatformAdminRowIds, cancellationToken);
+            await SendApprovalsToPlatformAdminsAsync(mostRecentOtp.Username, input.PlatformAdminRowIds, input.ClientUrl, cancellationToken);
 
             await SendPasswordSetConfirmationAsync(
                 mostRecentOtp.Username,
@@ -329,7 +329,8 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
         return $"{username}'s Site";
     }
 
-    private async Task SendApprovalsToPlatformAdminsAsync(string username, IReadOnlyList<Guid> platformAdminRowIds, CancellationToken cancellationToken)
+    private async Task SendApprovalsToPlatformAdminsAsync(string username, IReadOnlyList<Guid> platformAdminRowIds, string clientUrl,
+        CancellationToken cancellationToken)
     {
         // Cross-tenant by design: signup completes anonymously, so the requester is resolved by username.
         var requester = await _userRepository.GetByUsernameAsync(username, cancellationToken);
@@ -370,7 +371,8 @@ internal sealed class ClaimCredentialLinkService : IClaimCredentialLinkService
                 DisplayName = platformAdmin.DisplayName,
                 Email = platformAdmin.Email,
                 UserUsername = username,
-                UserEmail = userEmail
+                UserEmail = userEmail,
+                PendingApprovalsUrl = $"{clientUrl}/approvals/pending"
             };
 
             await _sendEmailChannelWriter.SubmitAsync(EmailType.PendingApproval, approvalInfo, cancellationToken);

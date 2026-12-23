@@ -6,6 +6,7 @@ using Pot.App.Features.Auth.Claim.Models;
 using Pot.AspNetCore.Concerns.Auth.Configuration;
 using Pot.AspNetCore.Concerns.Auth.Models;
 using Pot.AspNetCore.Concerns.Auth.Services;
+using Pot.AspNetCore.Concerns.Client.Configuration;
 using Pot.AspNetCore.Concerns.Validation;
 using Pot.AspNetCore.Extensions;
 
@@ -15,7 +16,7 @@ internal sealed class Handler
 {
     public static async Task<Results<Ok<Response>, ProblemHttpResult>> Invoke(Request request, HttpContext httpContext,
         IClaimCredentialLinkService claimCredentialLinkService, IAuthService authService, PlatformAdminOptions platformAdminOptions,
-        AuthenticationOptions authOptions, IProblemDetailsInspector problemDetailsInspector,
+        ClientOptions clientOptions, AuthenticationOptions authOptions, IProblemDetailsInspector problemDetailsInspector,
         ILogger<Handler> logger, CancellationToken cancellationToken)
     {
         // The token is a credential, so it is deliberately absent from the log call.
@@ -30,7 +31,7 @@ internal sealed class Handler
             return TypedResults.Problem(authProblem.ToProblemDetails());
         }
 
-        var input = request.MapToInput(platformAdminOptions.GetUserRowIds());
+        var input = request.MapToInput(platformAdminOptions.GetUserRowIds(), clientOptions.GetPublicUrl());
 
         var output = await claimCredentialLinkService.ClaimAsync(input, cancellationToken);
 

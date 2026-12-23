@@ -59,10 +59,19 @@
 
                     <!-- Review Link -->
                     <div style="margin-bottom:20px;text-align:center;">
-                        <a href="https://payontime.com.au/approvals/pending" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 20px;border-radius:6px;">Review pending approvals</a>
+                        <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center">
+                            <tr>
+                                <td align="center" bgcolor="#4f46e5" style="border-radius:8px;background-color:#4f46e5;">
+                                    <a href="@PendingApprovalsUrl" style="display:block;padding:14px 36px;color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;">Review pending approvals</a>
+                                </td>
+                            </tr>
+                        </table>
                     </div>
 
-                    <p style="color:#555;margin:0;font-size:14px;">The user will receive an email notification when their account has been approved. Until then, they will see a pending approval message when attempting to sign in.</p>
+                    <p style="color:#555;margin:0;font-size:13px;">Or copy this link into your browser:</p>
+                    <p style="color:#1d4ed8;margin:4px 0 0;font-size:13px;word-break:break-all;">@PendingApprovalsUrl</p>
+
+                    <p style="color:#555;margin:16px 0 0;font-size:14px;">The user will receive an email notification when their account has been approved. Until then, they will see a pending approval message when attempting to sign in.</p>
                 </td>
             </tr>
 
@@ -91,4 +100,7 @@
 
     [Parameter]
     public required string UserEmail { get; set; }
+
+    [Parameter]
+    public required string PendingApprovalsUrl { get; set; }
 }

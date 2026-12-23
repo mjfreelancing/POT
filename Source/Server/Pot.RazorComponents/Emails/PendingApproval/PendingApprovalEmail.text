@@ -14,7 +14,7 @@ Email:    {UserEmail}
 
 REVIEW PENDING APPROVALS
 ------------------------
-https://payontime.com.au/approvals/pending
+{PendingApprovalsUrl}
 
 
 NOTE

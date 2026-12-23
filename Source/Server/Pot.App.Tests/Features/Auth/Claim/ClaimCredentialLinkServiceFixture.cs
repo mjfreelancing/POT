@@ -24,6 +24,7 @@ public class ClaimCredentialLinkServiceFixture : PotFixtureBase
     private const string RequesterEmail = "signup-user@example.com";
     private const string Token = "raw-link-token";
     private const string Password = "New-Password-1";
+    private const string ClientUrl = "https://client.example";
 
     private readonly IPersistableOtpRepository _otpRepositoryFake = Substitute.For<IPersistableOtpRepository>();
     private readonly IPersistableUserRepository _userRepositoryFake = Substitute.For<IPersistableUserRepository>();
@@ -325,7 +326,8 @@ public class ClaimCredentialLinkServiceFixture : PotFixtureBase
         {
             Token = Token,
             Password = Password,
-            PlatformAdminRowIds = platformAdminRowIds
+            PlatformAdminRowIds = platformAdminRowIds,
+            ClientUrl = ClientUrl
         };
     }
 }

@@ -14,6 +14,10 @@ public sealed class EmailPendingApprovalInfo : EmailConfigBase
     [EmailFormat(EmailFormatType.Both)]
     public required string UserEmail { get; init; }
 
+    /// <summary>Gets the link the administrator opens to review the pending sign-up.</summary>
+    [EmailFormat(EmailFormatType.Both)]
+    public required string PendingApprovalsUrl { get; init; }
+
     /// <inheritdoc />
     [EmailFormat(EmailFormatType.None)]
     public override string RecipientName => DisplayName;

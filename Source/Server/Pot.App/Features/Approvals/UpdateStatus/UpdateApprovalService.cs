@@ -70,7 +70,7 @@ internal sealed class UpdateApprovalService : IUpdateApprovalService
 
             _ = await _userRepository.SaveAsync(cancellationToken);
 
-            await SendApprovalStatusEmail(userToUpdate, input.Status, cancellationToken);
+            await SendApprovalStatusEmail(userToUpdate, input.Status, input.ClientUrl, cancellationToken);
 
             var output = userToUpdate.MapToOutput();
 
@@ -78,13 +78,14 @@ internal sealed class UpdateApprovalService : IUpdateApprovalService
         }
     }
 
-    private ValueTask SendApprovalStatusEmail(UserEntity user, ApprovalStatus status, CancellationToken cancellationToken)
+    private ValueTask SendApprovalStatusEmail(UserEntity user, ApprovalStatus status, string clientUrl, CancellationToken cancellationToken)
     {
         var emailConfig = new EmailApprovalStatusInfo
         {
             Username = user.Username,
             DisplayName = user.DisplayName,
-            Email = user.Email
+            Email = user.Email,
+            LoginUrl = $"{clientUrl}/login"
         };
 
         return status == ApprovalStatus.Approved
