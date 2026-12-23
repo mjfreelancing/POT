@@ -136,7 +136,9 @@ and approve every message before the work ships.
 ### Emails
 
 Every link email carries the single-use link as the button **Choose your password** (reset: **Choose a
-new password**), states its lifetime and that it can be used once, and never contains a password.
+new password**), states its lifetime and that it can be used once, and never contains a password. Below
+the button each email prints the raw link after "Or copy this link into your browser:" so a recipient who
+does not want to click can copy and inspect it.
 
 | Email | Delivered | Copy |
 | ----- | --------- | ---- |
@@ -162,12 +164,33 @@ new password**), states its lifetime and that it can be used once, and never con
 | Too many attempts | Yes | "Too many attempts. Please request a new link." (retry in 5 minutes) |
 | Sign-up username taken | Yes | "Username is taken. Choose another name." |
 
-### Pending — client
+### Request-time guidance (the sign-up and reset dialogs)
 
-- The per-flow dead-link page copy (an invitation says to ask the person who invited them to send
-  another; sign-up and reset say to request a new link) and the request-time "check your email — the
-  link is valid for 15 minutes" guidance are delivered with the client work and recorded here when they
-  land.
+Both dialogs switch to a **Check Your Email** step after the request is sent. The step shows a `Done`
+button and no start-over link, since the request is complete.
+
+| Flow | Delivered | Copy |
+| ---- | --------- | ---- |
+| Sign-up | Yes | Subtitle: "We sent you an email with a link to choose your password." Detail: "The link is valid for 15 minutes and can be used once." |
+| Password reset | Yes | Subtitle: "We sent you an email with a link to reset your password." Detail: "The link is valid for 15 minutes and can be used once." |
+
+### Per-flow dead-link messages (the claim page)
+
+The claim page shows one title per flow — sign-up "Choose your password", reset "Choose a new
+password", invitation "Choose your password" — and renders these refusals in place of the form.
+
+| Flow | Outcome | Delivered | Copy |
+| ---- | ------- | --------- | ---- |
+| Sign-up | Link used, mismatched or unknown | Yes | "This link is no longer valid. Request a new sign-up link to try again." |
+| Sign-up | Link past its lifetime | Yes | "This link has expired. Request a new sign-up link to try again." |
+| Sign-up | Too many attempts | Yes | "Too many attempts. Request a new sign-up link to try again." |
+| Password reset | Link used, mismatched or unknown | Yes | "This link is no longer valid. Request a new password-reset link to try again." |
+| Password reset | Link past its lifetime | Yes | "This link has expired. Request a new password-reset link to try again." |
+| Password reset | Too many attempts | Yes | "Too many attempts. Request a new password-reset link to try again." |
+| Invitation | Link used, mismatched or unknown | Yes | "This link is no longer valid. Ask the person who invited you to send another invitation." |
+| Invitation | Link past its lifetime | Yes | "This invitation has expired. Ask the person who invited you to send another invitation." |
+| Invitation | Too many attempts | Yes | "Too many attempts. Ask the person who invited you to send another invitation." |
+| Sign-up | Username taken | Yes | "Username is taken. Choose another name." |
 
 ## Requirement Coverage
 
