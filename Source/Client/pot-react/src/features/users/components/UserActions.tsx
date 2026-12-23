@@ -58,7 +58,7 @@ function UserActions({ user, onChangeRole, onDeleteUser }: UserActionsProps) {
         <SuccessToast
           icon={Mail}
           title="Invitation Resent"
-          description={`Invitation has been sent to ${user.username}.`}
+          description={`Invitation has been sent to\n${user.username}.`}
         />,
       );
     } else {

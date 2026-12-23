@@ -20,7 +20,9 @@ function IconToast({
       <Icon className={`${iconColor} mr-6 w-16 h-16`} />
       <div>
         <div className="text-xl font-semibold">{title}</div>
-        <div className="mt-2 text-sm text-muted-foreground">{description}</div>
+        <div className="mt-2 text-sm text-muted-foreground whitespace-pre-line">
+          {description}
+        </div>
         {details && (
           <div className="mt-1 text-xs text-muted-foreground">{details}</div>
         )}
