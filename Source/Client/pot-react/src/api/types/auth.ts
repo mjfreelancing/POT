@@ -9,13 +9,17 @@ type AuthTokens = {
 /**
  * Login response status
  */
-type LoginStatus = 'Success' | 'Approval';
+type LoginStatus =
+  | 'Success'
+  | 'Approval'
+  | 'InvitationLink'
+  | 'InvitationExpired';
 
 /**
  * Login response from the server
  * Note: refreshToken is set as HTTP-only cookie, not in response body
  * - Success status: accessToken is always present, message is undefined
- * - Approval status: message is always present, accessToken is undefined
+ * - Other statuses: message is always present, accessToken is undefined
  */
 type LoginResponse =
   | {
@@ -25,6 +29,16 @@ type LoginResponse =
     }
   | {
       status: 'Approval';
+      accessToken?: undefined;
+      message: string;
+    }
+  | {
+      status: 'InvitationLink';
+      accessToken?: undefined;
+      message: string;
+    }
+  | {
+      status: 'InvitationExpired';
       accessToken?: undefined;
       message: string;
     };

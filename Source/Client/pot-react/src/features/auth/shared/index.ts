@@ -1,5 +1,1 @@
-export { default as OtpVerificationForm } from './components/OtpVerificationForm';
-export type {
-  OtpVerificationFormProps,
-  OtpVerificationStatus,
-} from './types/otpTypes';
+export { default as CheckEmailMessage } from './components/CheckEmailMessage';

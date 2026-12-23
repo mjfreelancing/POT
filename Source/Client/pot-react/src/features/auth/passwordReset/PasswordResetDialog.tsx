@@ -1,22 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
-import { useRequestPasswordReset, useVerifyPasswordReset } from '@/api/hooks';
+import { useRequestPasswordReset } from '@/api/hooks';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Separator } from '@/components/ui/separator';
 import { logger } from '@/concerns';
 
-import type { OtpVerificationStatus } from '../shared';
-import { OtpVerificationForm } from '../shared';
-import { PasswordResetForm, SuccessMessage } from './components';
+import { CheckEmailMessage } from '../shared';
+import { PasswordResetForm } from './components';
 import usePasswordResetFlow from './hooks/usePasswordResetFlow';
 import type { PasswordResetDialogProps } from './types/passwordResetTypes';
+
+const CHECK_EMAIL_DETAIL =
+  'The link is valid for 15 minutes\nand can be used once.';
 
 function PasswordResetDialog({
   open,
@@ -24,31 +24,8 @@ function PasswordResetDialog({
   onError,
 }: PasswordResetDialogProps) {
   const { sendPasswordReset, isPending: isSending } = useRequestPasswordReset();
-  const { verifyPasswordReset, isPending: isVerifying } =
-    useVerifyPasswordReset();
-  const [verificationMessage, setVerificationMessage] = useState<string>('');
-  const [verificationStatus, setVerificationStatus] = useState<
-    OtpVerificationStatus | undefined
-  >();
-  const [retryMinutes, setRetryMinutes] = useState<number | undefined>();
-  const [hasActiveCountdown, setHasActiveCountdown] = useState(false);
-  const {
-    state,
-    data,
-    updateUsername,
-    updateReferenceCode,
-    updateOtpCode,
-    goToOtpVerification,
-    goToSuccess,
-    reset,
-  } = usePasswordResetFlow();
-
-  // Helper function to clear all error states
-  const clearErrorStates = () => {
-    setVerificationMessage('');
-    setVerificationStatus(undefined);
-    setRetryMinutes(undefined);
-  };
+  const { state, updateUsername, goToCheckEmail, reset } =
+    usePasswordResetFlow();
 
   // Log dialog mount/unmount for analytics (no state changes, so no effect lint).
   useEffect(() => {
@@ -68,21 +45,8 @@ function PasswordResetDialog({
   // (reset(), onError(null)); the react-hooks rules discourage setState in effects.
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
-      // Reset if there was a rate limit or expired code - otherwise preserve state for accidental closes
-      if (
-        verificationStatus === 'TooManyAttempts' ||
-        verificationStatus === 'Expired'
-      ) {
-        clearErrorStates();
-        setHasActiveCountdown(false);
-        onError(null);
-        reset();
-      } else {
-        // Just clear any error messages but keep the flow state
-        clearErrorStates();
-        setHasActiveCountdown(false);
-        onError(null);
-      }
+      onError(null);
+      reset();
     }
 
     onOpenChange(nextOpen);
@@ -97,9 +61,7 @@ function PasswordResetDialog({
     const result = await sendPasswordReset(username);
 
     if (result.success) {
-      // Store reference code and move to OTP verification
-      updateReferenceCode(result.value.referenceCode);
-      goToOtpVerification();
+      goToCheckEmail();
     } else {
       logger.error(
         'PasswordResetDialog',
@@ -113,86 +75,7 @@ function PasswordResetDialog({
     }
   };
 
-  const handleOtpSubmit = async (verificationCode: string) => {
-    updateOtpCode(verificationCode);
-    setVerificationMessage(''); // Clear previous errors
-
-    const result = await verifyPasswordReset(
-      data.username,
-      data.referenceCode,
-      verificationCode,
-    );
-
-    if (result.success) {
-      if (result.value.status === 'Success') {
-        goToSuccess();
-      } else {
-        // Handle different failure scenarios
-        setVerificationMessage(result.value.message);
-        setVerificationStatus(result.value.status);
-
-        // Clear the failed verification code from state
-        updateOtpCode('');
-
-        // Handle cooldown for too many attempts
-        if (
-          result.value.status === 'TooManyAttempts' &&
-          result.value.retryMinutes
-        ) {
-          // Clear reference code too - user needs fresh OTP session after cooldown
-          updateReferenceCode('');
-          setRetryMinutes(result.value.retryMinutes);
-        }
-      }
-    } else {
-      logger.error(
-        'PasswordResetDialog',
-        'OTP verification API error',
-        result.error,
-      );
-      onError({
-        title: 'Verification Failed',
-        description: result.error.description,
-      });
-    }
-  };
-
-  const handleResendCode = async () => {
-    // Clear any existing verification error and cooldown when resending
-    clearErrorStates();
-
-    // Clear any previous errors when user tries again
-    onError(null);
-
-    const result = await sendPasswordReset(data.username);
-
-    if (result.success) {
-      // Update the reference code if it changed
-      if (result.value.referenceCode) {
-        updateReferenceCode(result.value.referenceCode);
-      }
-    } else {
-      logger.error(
-        'PasswordResetDialog',
-        'Failed to resend code',
-        result.error,
-      );
-      onError({
-        title: 'Resend Failed',
-        description: result.error.description,
-      });
-    }
-  };
-
-  const handleStartOver = () => {
-    // Clear all dialog state and go back to username input
-    clearErrorStates();
-    // Clear parent error when starting over
-    onError(null);
-    reset();
-  };
-
-  const handleSuccess = () => {
+  const handleDone = () => {
     // Clear any errors - flow completed successfully
     onError(null);
     reset();
@@ -203,10 +86,8 @@ function PasswordResetDialog({
     switch (state) {
       case 'username-input':
         return 'Reset Password';
-      case 'otp-verification':
-        return 'Enter Verification Code';
-      case 'success':
-        return 'Password Reset Complete';
+      case 'check-email':
+        return 'Check Your Email';
       default:
         return 'Reset Password';
     }
@@ -215,18 +96,13 @@ function PasswordResetDialog({
   const getDialogDescription = () => {
     switch (state) {
       case 'username-input':
-        return 'Enter your username to receive a reset code';
-      case 'otp-verification':
-        return 'Enter the verification code we sent you';
-      case 'success':
-        return ''; // No description needed - green checkmark says it all
+        return 'Enter your username to receive a password-reset link';
+      case 'check-email':
+        return 'We sent you an email with a link to reset your password.';
       default:
         return '';
     }
   };
-
-  const showStartOverButton = state !== 'username-input' && state !== 'success';
-  const isStartOverDisabled = hasActiveCountdown;
 
   const renderCurrentPhase = () => {
     switch (state) {
@@ -237,23 +113,13 @@ function PasswordResetDialog({
             isLoading={isSending}
           />
         );
-      case 'otp-verification':
+      case 'check-email':
         return (
-          <OtpVerificationForm
-            username={data.username}
-            referenceCode={data.referenceCode}
-            onSubmit={handleOtpSubmit}
-            onResendCode={handleResendCode}
-            onCountdownChange={setHasActiveCountdown}
-            isLoading={isVerifying}
-            isResending={isSending}
-            verificationMessage={verificationMessage}
-            verificationStatus={verificationStatus}
-            retryMinutes={retryMinutes}
+          <CheckEmailMessage
+            detail={CHECK_EMAIL_DETAIL}
+            onComplete={handleDone}
           />
         );
-      case 'success':
-        return <SuccessMessage onComplete={handleSuccess} />;
       default:
         return null;
     }
@@ -263,29 +129,11 @@ function PasswordResetDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-sm top-[30%] translate-y-[-30%] left-[60%] translate-x-[-40%] flex flex-col">
         <DialogHeader>
-          <DialogTitle className={state === 'success' ? 'text-center' : ''}>
-            {getDialogTitle()}
-          </DialogTitle>
+          <DialogTitle>{getDialogTitle()}</DialogTitle>
           <DialogDescription>{getDialogDescription()}</DialogDescription>
         </DialogHeader>
 
         <div className="mt-6">{renderCurrentPhase()}</div>
-
-        {showStartOverButton && (
-          <div className="space-y-4 pt-2">
-            <Separator className="opacity-80" />
-            <DialogFooter>
-              <button
-                type="button"
-                onClick={handleStartOver}
-                disabled={isStartOverDisabled}
-                className="text-sm text-muted-foreground hover:text-primary underline-offset-4 hover:underline transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:no-underline"
-              >
-                Start over
-              </button>
-            </DialogFooter>
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );

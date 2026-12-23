@@ -9,42 +9,26 @@ function usePasswordResetFlow() {
   const [state, setState] = useState<PasswordResetState>('username-input');
   const [data, setData] = useState<PasswordResetData>({
     username: '',
-    referenceCode: '',
   });
 
   const updateUsername = useCallback((username: string) => {
     setData(prev => ({ ...prev, username }));
   }, []);
 
-  const updateReferenceCode = useCallback((referenceCode: string) => {
-    setData(prev => ({ ...prev, referenceCode }));
-  }, []);
-
-  const updateOtpCode = useCallback((otpCode: string) => {
-    setData(prev => ({ ...prev, otpCode }));
-  }, []);
-
-  const goToOtpVerification = useCallback(() => {
-    setState('otp-verification');
-  }, []);
-
-  const goToSuccess = useCallback(() => {
-    setState('success');
+  const goToCheckEmail = useCallback(() => {
+    setState('check-email');
   }, []);
 
   const reset = useCallback(() => {
     setState('username-input');
-    setData({ username: '', referenceCode: '' });
+    setData({ username: '' });
   }, []);
 
   return {
     state,
     data,
     updateUsername,
-    updateReferenceCode,
-    updateOtpCode,
-    goToOtpVerification,
-    goToSuccess,
+    goToCheckEmail,
     reset,
   };
 }

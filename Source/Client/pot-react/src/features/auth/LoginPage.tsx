@@ -22,7 +22,9 @@ const LOGIN_TIMEOUT_MS = 120000;
 function LoginPage() {
   const [authError, setAuthError] = useState<DisplayError | null>(null);
   const [otherError, setOtherError] = useState<DisplayError | null>(null);
-  const [approvalMessage, setApprovalMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ title: string; message: string } | null>(
+    null,
+  );
   // A brief message supplied by whatever ended the previous session, such as the account-deletion block.
   const [sessionNotice] = useState(readSessionNotice);
   const navigate = useNavigate();
@@ -34,7 +36,7 @@ function LoginPage() {
   const handleLogin = async (values: LoginCredentials) => {
     setAuthError(null);
     setOtherError(null);
-    setApprovalMessage(null);
+    setNotice(null);
     const controller = new AbortController();
     try {
       const result = await loginMutation.mutateAsync({
@@ -49,7 +51,28 @@ function LoginPage() {
         if (response.status === 'Approval') {
           logger.info('Auth', 'Account pending approval');
           // Server always provides message for Approval status
-          setApprovalMessage(response.message);
+          setNotice({
+            title: 'Account Pending Approval',
+            message: response.message,
+          });
+          return;
+        }
+
+        if (response.status === 'InvitationLink') {
+          logger.info('Auth', 'Account has no password and a live invitation');
+          setNotice({
+            title: 'Use Your Invitation Link',
+            message: response.message,
+          });
+          return;
+        }
+
+        if (response.status === 'InvitationExpired') {
+          logger.info('Auth', 'Account invitation has lapsed');
+          setNotice({
+            title: 'Invitation Lapsed',
+            message: response.message,
+          });
           return;
         }
 
@@ -109,7 +132,7 @@ function LoginPage() {
         <LoginForm
           onSubmit={handleLogin}
           error={authError ? authError.description : undefined}
-          approvalMessage={approvalMessage || undefined}
+          notice={notice ?? undefined}
           onPasswordResetError={setOtherError}
           onSignupError={setOtherError}
         />

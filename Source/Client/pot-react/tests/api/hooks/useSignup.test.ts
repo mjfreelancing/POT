@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { usePost } from '@/api/hooks/useApi';
-import { useCompleteSignup, useRequestSignup } from '@/api/hooks/useSignup';
+import { useRequestSignup } from '@/api/hooks/useSignup';
 import { SuccessResult } from '@/lib';
 
 vi.mock('@/api/hooks/useApi', () => ({
@@ -18,8 +18,7 @@ describe('useSignup hook composition', () => {
     const mutateAsync = vi.fn().mockResolvedValue(
       new SuccessResult({
         status: 'Success' as const,
-        message: 'Verification code sent',
-        referenceCode: 'ref-123',
+        message: 'Success',
       }),
     );
 
@@ -44,40 +43,6 @@ describe('useSignup hook composition', () => {
       data: {
         username: 'new.user',
         email: 'new.user@example.com',
-      },
-    });
-  });
-
-  test('useCompleteSignup composes complete endpoint and forwards completeSignup payload', async () => {
-    const mutateAsync = vi.fn().mockResolvedValue(
-      new SuccessResult({
-        status: 'Success' as const,
-        message: 'Signup completed',
-      }),
-    );
-
-    const mutationResult = {
-      mutate: vi.fn(),
-      mutateAsync,
-      isPending: false,
-      data: undefined,
-    };
-
-    vi.mocked(usePost).mockReturnValue(
-      mutationResult as unknown as ReturnType<typeof usePost>,
-    );
-
-    const { result } = renderHook(() => useCompleteSignup());
-
-    expect(usePost).toHaveBeenCalledWith('/auth/signup/complete');
-
-    await result.current.completeSignup('new.user', 'ref-123', 'otp-456');
-
-    expect(mutateAsync).toHaveBeenCalledWith({
-      data: {
-        username: 'new.user',
-        referenceCode: 'ref-123',
-        verificationCode: 'otp-456',
       },
     });
   });

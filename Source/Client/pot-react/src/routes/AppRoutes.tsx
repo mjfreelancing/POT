@@ -7,6 +7,7 @@ import LoginPage from '@/features/auth/LoginPage';
 
 // Lazy load page components to enable code splitting and reduce the initial bundle size
 const AccountsPage = lazy(() => import('../features/accounts/AccountsPage'));
+const ClaimPage = lazy(() => import('../features/auth/claim/ClaimPage'));
 const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage'));
 const IncomesPage = lazy(() => import('../features/incomes/IncomesPage'));
 const ExpensesPage = lazy(() => import('../features/expenses/ExpensesPage'));
@@ -80,6 +81,15 @@ function AppRoutes() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/logout" element={<LogoutRoute />} />
+        <Route path="/signup/claim" element={<ClaimPage flow="signup" />} />
+        <Route
+          path="/password-reset/claim"
+          element={<ClaimPage flow="password-reset" />}
+        />
+        <Route
+          path="/invitation/claim"
+          element={<ClaimPage flow="invitation" />}
+        />
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<Navigate replace to="dashboard" />} />
           <Route path="/dashboard" element={<DashboardPage />} />

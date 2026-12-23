@@ -41,7 +41,7 @@ function PasswordResetForm({
         className="w-full"
         disabled={isLoading || username.trim() === ''}
       >
-        {isLoading ? 'Sending...' : 'Send Reset Code'}
+        {isLoading ? 'Sending...' : 'Send Reset Link'}
       </Button>
     </form>
   );

@@ -4,17 +4,14 @@ import type { DisplayError } from '@/lib';
  * Password reset dialog flow states
  */
 type PasswordResetState =
-  | 'username-input' // Phase 1: Enter username
-  | 'otp-verification' // Phase 2: Enter OTP + go back / resend options
-  | 'success'; // Phase 3: Success message with login instructions
+  | 'username-input' // Enter username
+  | 'check-email'; // Guidance to use the link sent by email
 
 /**
  * Data collected throughout the password reset flow
  */
 type PasswordResetData = {
   username: string;
-  referenceCode: string;
-  otpCode?: string;
 };
 
 /**

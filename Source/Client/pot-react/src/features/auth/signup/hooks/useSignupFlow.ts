@@ -7,7 +7,6 @@ function useSignupFlow() {
   const [data, setData] = useState<SignupData>({
     username: '',
     email: '',
-    referenceCode: '',
   });
 
   const updateUsername = useCallback((username: string) => {
@@ -18,25 +17,13 @@ function useSignupFlow() {
     setData(prev => ({ ...prev, email }));
   }, []);
 
-  const updateReferenceCode = useCallback((referenceCode: string) => {
-    setData(prev => ({ ...prev, referenceCode }));
-  }, []);
-
-  const updateOtpCode = useCallback((otpCode: string) => {
-    setData(prev => ({ ...prev, otpCode }));
-  }, []);
-
-  const goToOtpVerification = useCallback(() => {
-    setState('otp-verification');
-  }, []);
-
-  const goToSuccess = useCallback(() => {
-    setState('success');
+  const goToCheckEmail = useCallback(() => {
+    setState('check-email');
   }, []);
 
   const reset = useCallback(() => {
     setState('user-input');
-    setData({ username: '', email: '', referenceCode: '' });
+    setData({ username: '', email: '' });
   }, []);
 
   return {
@@ -44,10 +31,7 @@ function useSignupFlow() {
     data,
     updateUsername,
     updateEmail,
-    updateReferenceCode,
-    updateOtpCode,
-    goToOtpVerification,
-    goToSuccess,
+    goToCheckEmail,
     reset,
   };
 }

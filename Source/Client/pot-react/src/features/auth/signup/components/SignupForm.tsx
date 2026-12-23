@@ -66,7 +66,7 @@ function SignupForm({
         className="w-full"
         disabled={isLoading || !isFormValid}
       >
-        {isLoading ? 'Sending...' : 'Send Verification Code'}
+        {isLoading ? 'Sending...' : 'Send Sign-up Link'}
       </Button>
     </form>
   );

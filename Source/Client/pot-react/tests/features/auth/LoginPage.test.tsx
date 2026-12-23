@@ -222,6 +222,60 @@ describe('LoginPage', () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
+  test('shows the invitation-link message for a passwordless account with a live invitation', async () => {
+    mutateAsyncMock.mockResolvedValue(
+      new SuccessResult({
+        status: 'InvitationLink' as const,
+        message:
+          'This account has no password yet. Use the link from your invitation email to choose your password and sign in.',
+      }),
+    );
+
+    renderLoginPage();
+
+    await userEvent.type(screen.getByLabelText('Username'), 'invited.user');
+    await userEvent.type(screen.getByLabelText('Password'), 'Secret123!');
+    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    expect(
+      await screen.findByText('Use Your Invitation Link'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'This account has no password yet. Use the link from your invitation email to choose your password and sign in.',
+      ),
+    ).toBeInTheDocument();
+
+    expect(loginMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  test('shows the invitation-lapsed message for a passwordless account with no live invitation', async () => {
+    mutateAsyncMock.mockResolvedValue(
+      new SuccessResult({
+        status: 'InvitationExpired' as const,
+        message:
+          'Your invitation has lapsed. Ask the person who invited you to send a new invitation.',
+      }),
+    );
+
+    renderLoginPage();
+
+    await userEvent.type(screen.getByLabelText('Username'), 'expired.user');
+    await userEvent.type(screen.getByLabelText('Password'), 'Secret123!');
+    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    expect(await screen.findByText('Invitation Lapsed')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Your invitation has lapsed. Ask the person who invited you to send a new invitation.',
+      ),
+    ).toBeInTheDocument();
+
+    expect(loginMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
   test('shows authentication error in the form for authentication failures', async () => {
     mutateAsyncMock.mockResolvedValue(
       new FailResult(new AuthenticationError('Invalid username or password')),

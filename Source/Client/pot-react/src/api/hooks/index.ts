@@ -4,6 +4,7 @@ export * from './useApi';
 export * from './useApprovals';
 export * from './useAuth';
 export * from './useChangePassword';
+export * from './useClaim';
 export * from './useExpenses';
 export * from './useExports';
 export * from './useImports';

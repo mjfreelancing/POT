@@ -4,9 +4,8 @@ import type { DisplayError } from '@/lib';
  * Signup dialog flow states
  */
 type SignupState =
-  | 'user-input' // Phase 1: Enter username and email
-  | 'otp-verification' // Phase 2: Enter OTP codes
-  | 'success'; // Phase 3: Success message with login instructions
+  | 'user-input' // Enter username and email
+  | 'check-email'; // Guidance to use the link sent by email
 
 /**
  * Data collected throughout the signup flow
@@ -14,8 +13,6 @@ type SignupState =
 type SignupData = {
   username: string;
   email: string;
-  referenceCode: string;
-  otpCode?: string;
 };
 
 /**

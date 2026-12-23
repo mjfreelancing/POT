@@ -10,6 +10,10 @@ vi.mock('@/features/auth/LoginPage', () => ({
   default: () => <div data-testid="login-page">Login page</div>,
 }));
 
+vi.mock('@/features/auth/claim/ClaimPage', () => ({
+  default: () => <div data-testid="claim-page">Claim page</div>,
+}));
+
 vi.mock('@/features/dashboard/DashboardPage', () => ({
   default: () => <div data-testid="dashboard-page">Dashboard page</div>,
 }));
@@ -134,5 +138,24 @@ describe('AppRoutes', () => {
 
     expect(logoutManager.logout).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId('login-page')).toBeInTheDocument();
+  });
+
+  test('renders the claim page for a signup claim link without requiring auth', async () => {
+    renderAppRoutes('/signup/claim?token=link-token');
+
+    expect(await screen.findByTestId('claim-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('login-page')).not.toBeInTheDocument();
+  });
+
+  test('renders the claim page for a password-reset claim link without requiring auth', async () => {
+    renderAppRoutes('/password-reset/claim?token=link-token');
+
+    expect(await screen.findByTestId('claim-page')).toBeInTheDocument();
+  });
+
+  test('renders the claim page for an invitation claim link without requiring auth', async () => {
+    renderAppRoutes('/invitation/claim?token=link-token');
+
+    expect(await screen.findByTestId('claim-page')).toBeInTheDocument();
   });
 });

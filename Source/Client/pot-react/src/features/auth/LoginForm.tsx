@@ -18,11 +18,16 @@ import { PasswordResetDialog } from './passwordReset';
 import type { DisplayError } from './passwordReset/types/passwordResetTypes';
 import { SignupDialog } from './signup';
 
+type LoginNotice = {
+  title: string;
+  message: string;
+};
+
 type LoginFormProps = Omit<ComponentPropsWithoutRef<'div'>, 'onSubmit'> & {
   className?: string;
   onSubmit?: (data: LoginCredentials) => Promise<void>;
   error?: string;
-  approvalMessage?: string;
+  notice?: LoginNotice;
   onPasswordResetError: (error: DisplayError | null) => void;
   onSignupError: (error: DisplayError | null) => void;
 };
@@ -43,7 +48,7 @@ function LoginForm({
   className,
   onSubmit,
   error,
-  approvalMessage,
+  notice,
   onPasswordResetError,
   onSignupError,
   ...props
@@ -135,16 +140,16 @@ function LoginForm({
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {approvalMessage && (
+            {notice && (
               <div className="rounded-lg border border-yellow-600 bg-yellow-50 p-4 dark:border-yellow-500 dark:bg-yellow-950/30">
                 <div className="flex items-start gap-3">
                   <Clock className="mt-0.5 h-5 w-5 flex-shrink-0 text-yellow-600 dark:text-yellow-500" />
                   <div className="flex-1">
                     <h3 className="text-base font-bold text-yellow-900 dark:text-yellow-300">
-                      Account Pending Approval
+                      {notice.title}
                     </h3>
                     <p className="mt-1 text-sm text-yellow-700 dark:text-yellow-500">
-                      {approvalMessage}
+                      {notice.message}
                     </p>
                   </div>
                 </div>
